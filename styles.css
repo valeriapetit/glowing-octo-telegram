@@ -188,3 +188,11 @@ button.tick.on::after{content:"✓";color:var(--bg);font-size:15px;font-weight:7
 .row2 input{flex:1;min-width:0}
 textarea{width:100%;font:inherit;font-size:17px;box-sizing:border-box;background:var(--fill);border:0;border-radius:12px;padding:10px 12px;color:var(--ink);resize:vertical}
 textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* Never wider than the phone, even with big text or a wider font: the tabs and the title shrink instead */
+html,body{overflow-x:clip}
+nav{grid-template-columns:repeat(5,minmax(0,1fr))}
+nav button{min-width:0;overflow:hidden}
+nav button>span:not(.i),nav button{text-overflow:ellipsis;white-space:nowrap}
+.top{min-width:0}
+.top h1{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis}
+.top #lang{flex:none}
