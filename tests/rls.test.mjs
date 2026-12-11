@@ -26,7 +26,7 @@ test("someone with only the public key can't read or change anything", async () 
   assert.ok((await as("anon", "update sources set url = 'x'")).error);
 });
 test("a signed-in person can read the sources but not change them", async () => {
-  assert.equal((await as(A, "select count(*)::int n from sources")).rows[0].n, 17);
+  assert.equal((await as(A, "select count(*)::int n from sources")).rows[0].n, 18);
   assert.ok((await as(A, "update sources set url = 'x'")).error);
 });
 test("each person sees and changes only their own home", async () => {

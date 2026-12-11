@@ -6,7 +6,7 @@ import { tipBlock, tipClick, tipInput, watchThanks } from "./tipjar.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.05";
+const VERSION = "alpha 0.06";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -312,7 +312,7 @@ function viewMeet() {
     </div><p><button class="p" id="saveMeet">${t("save")}</button> ${editMeet ? `<button class="ghost" id="cancelMeet">${t("cancel")}</button>` : ""}</p></fieldset>
     ${past.length ? `<h3>🗂️ ${t("meet_past")}</h3>${past.map(x => meetCard(x, true)).join("")}` : ""}
     ${S.pts.some(p => p.raised && !p.meeting_id) ? `<h3>✅ ${t("pts_done")}</h3>${raisedAt(null)}` : ""}
-    <div class="c">${t("meet_gtk")}<div class="src">${sourceLine(["condo-rules", "law-legisquebec"])}</div></div>`;
+    <div class="c">${t("meet_gtk")}<div class="src">${sourceLine(["condo-rules", "condolegal", "law-legisquebec"])}</div></div>`;
 }
 function raisedAt(meetingId) {
   const done = S.pts.filter(p => p.raised && (p.meeting_id ?? null) === meetingId);
@@ -325,7 +325,7 @@ function raisedAt(meetingId) {
 function viewSrc() {
   const block = cat => S.sources.filter(s => s.category === cat).map(s => `<div class="c"><b>${esc(L(s, "topic"))}</b>
     <div class="src" style="border:0;margin:0"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.owner)}, ${q(s.title)} ↗</a>
-    <div class="ck">${s.page_updated ? t("page_updated", fmt(s.page_updated)) : t("no_page_date")} · ${t("checked_on", fmt(s.last_checked))} · ${esc(s.lang)}</div>
+    <div class="ck">${s.page_updated ? t("page_updated", fmt(s.page_updated)) : t("no_page_date")} · ${t("checked_on", fmt(s.last_checked))}${s.lang ? ` · ${esc(s.lang)}` : ""}</div>
     ${s.official ? "" : `<div class="old">${t("home_tip")}</div>`}</div></div>`).join("");
   return `<h2>📚 ${t("src_title")}</h2><p class="mut">${t("src_sub")}</p>
     <h3>${t("src_home")}</h3>${block("home")}<h3>${t("src_law")}</h3>${block("law")}`;
