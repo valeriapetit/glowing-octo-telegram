@@ -42,6 +42,12 @@ test("protective headers are sent", async () => {
   assert.equal(h["x-frame-options"], "DENY");
 });
 
+test("the page itself carries the safety rules (for hosts like GitHub Pages that send no headers)", async () => {
+  const { page } = await phone();
+  assert.match(await page.getAttribute('meta[http-equiv="Content-Security-Policy"]', "content"), /script-src 'self'/);
+  assert.match(await page.getAttribute('meta[name="robots"]', "content"), /noindex/);
+});
+
 test("private files are not served", async () => {
   const ctx = await browser.newContext();
   for (const p of ["vercel.json", "../supabase/schema.sql", "GUIDE.html", "supabase/seed.sql", ".git/config"]) {
