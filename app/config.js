@@ -6,6 +6,6 @@
 // person's data is the set of locks (Row Level Security) in supabase/schema.sql.
 // NEVER paste the "service_role" or "secret" key here.
 export const CONFIG = {
-  SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: "",
+  SUPABASE_URL: "https://onvxsclqhqwmgiyrbdwb.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_DEn7QVJjH9vLYPkuQ4VOlw_CtywW2nA", // publishable key: public by design
 };

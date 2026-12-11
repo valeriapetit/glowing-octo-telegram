@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.04/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.05/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.04");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.05");
   assert.deepEqual(errors, []);
 });
 
@@ -132,4 +132,56 @@ test("never wider than the phone, even with a wide font (big text, other systems
     await page.evaluate(t => document.querySelector(`nav [data-go=${t}]`)?.click(), tab);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390, `${tab} screen is too wide`);
   }
+});
+
+test("sign-in: trial visitors load nothing extra; Google button says 'coming soon' while it's off", { skip: !!process.env.SMOKE_URL && "don't touch the real sign-in" }, async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"] });
+  const page = await ctx.newPage();
+  const calls = [];
+  page.on("request", r => /supabase|jsdelivr/.test(r.url()) && calls.push(r.url()));
+  await page.route("**/auth/v1/settings", r => r.fulfill({ json: { external: { google: false } } }));
+  await page.goto(URL_);
+  await page.waitForSelector("#google");
+  assert.deepEqual(calls, [], "no sign-in library or database call before the button is tapped");
+  assert.match(await page.textContent("footer"), /Mode essai/);
+  await page.click("#google");
+  await page.waitForFunction(() => /bientôt/.test(document.querySelector(".gmsg").textContent));
+  assert.equal(await page.isEnabled("#google"), true);
+  await ctx.close();
+});
+
+test("privacy page opens from the footer, in both languages, with no errors", async () => {
+  const { page, errors } = await phone();
+  await page.click("footer a[href='privacy.html']");
+  await page.waitForSelector("#en");
+  const txt = await page.textContent("main");
+  assert.match(txt, /Google voit que tu t'es connecté·e/);
+  assert.match(txt, /Google sees that you signed in/);
+  assert.deepEqual(errors, []);
+});
+
+test("first sign-in: what was entered in trial mode moves into the account", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"] });
+  const page = await ctx.newPage();
+  const errors = []; page.on("pageerror", e => errors.push(e.message));
+  await page.goto(URL_);
+  await page.evaluate(() => {
+    localStorage.setItem("hsh.home", JSON.stringify({ city: "montreal", insurance_renewal: "2027-03-01" }));
+    localStorage.setItem("hsh.meet", JSON.stringify([{ id: "m1", kind: "annual", date: "2027-05-20" }]));
+    localStorage.setItem("hsh.pts", JSON.stringify([{ id: "p1", text: "Toit ?", raised: true, meeting_id: "m1" }, { id: "p2", text: "Budget ?", raised: false }]));
+    localStorage.setItem("sb-test-auth-token", "{}"); // "already signed in on this phone"
+  });
+  await page.route("https://cdn.jsdelivr.net/**", r => r.fulfill({ path: new URL("./fake-supabase.js", import.meta.url).pathname, contentType: "text/javascript" }));
+  await page.reload();
+  await page.waitForFunction(() => window.__db?.meeting_points?.length === 2);
+  const db = await page.evaluate(() => window.__db);
+  assert.equal(db.homes[0].city, "montreal");
+  assert.equal(db.homes[0].user_id, "u1");
+  assert.equal(db.meeting_points.find(p => p.text === "Toit ?").meeting_id, db.meetings[0].id, "the raised point stays linked to its meeting");
+  assert.equal(db.meeting_points.find(p => p.text === "Budget ?").meeting_id, null);
+  assert.equal(await page.evaluate(() => localStorage.getItem("hsh.home")), null, "the phone's copy is cleared");
+  assert.match(await page.textContent("footer"), /friend@example\.com/);
+  assert.equal(await page.locator("#google").count(), 0, "no sign-in card once signed in");
+  assert.deepEqual(errors, []);
+  await ctx.close();
 });

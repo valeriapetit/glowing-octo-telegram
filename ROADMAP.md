@@ -20,7 +20,8 @@ Owner: **V** = Valeria (needs your sign-in), **C** = Claude.  Status: ✅ done �
 ## Epic 2 — Invite the first testers (friends)
 | # | Task | Owner | Status |
 |---|------|-------|--------|
-| 7 | Free email sender for sign-in links (e.g. Resend free plan), key stored in Supabase settings only | V + C | ⬜ |
+| 7 | Email sign-in without Google: once there is a domain, set Resend (free plan) as Supabase's email sender (Supabase → Authentication → SMTP), key stored in Supabase settings only. Not built yet: for now the built-in sender only reaches the Supabase team | V + C | ⬜ (needs a domain) |
+| 7b | "Continue with Google" sign-in; trial mode (data on the phone) for everyone else; trial data moves into the account on first sign-in; privacy page | C (code) + V (Google Cloud + Supabase settings) | ✅ code, alpha 0.05 · ⏳ your settings |
 | 8 | Invite-only alpha: turn off open sign-ups in Supabase, invite friends by email from the dashboard | V | ⬜ |
 | 9 | In-app feedback link (FR/EN) to the Jotform "Home Sweet Home — rapports / reports" form, like Trajet's; fills in version + device | C | ✅ |
 | 9b | Jotform → Jira: each tester report creates a Jira issue automatically (Jotform Settings → Integrations → Jira) | V | ⏳ |
