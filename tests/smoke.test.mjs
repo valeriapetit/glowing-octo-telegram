@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.03/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.04/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.03");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.04");
   assert.deepEqual(errors, []);
 });
 
@@ -85,5 +85,38 @@ test("demo mode: fill in a home and an appliance, see reminders, switch language
   assert.match(await page.textContent("main"), /condo insurance/i);
   await page.click("[data-go=src]");
   assert.ok(await page.locator("main a[href^='https://']").count() >= 15);
+  assert.deepEqual(errors, []);
+});
+
+test("demo mode: condo meeting, points to raise, reminder in the calendar, delete my data", { skip: !!process.env.SMOKE_URL && "live site needs sign-in" }, async () => {
+  const { page, errors } = await phone();
+  await page.click("[data-go=meet]");
+  const soon = new Date(Date.now() + 5 * 864e5);
+  const iso = `${soon.getFullYear()}-${String(soon.getMonth() + 1).padStart(2, "0")}-${String(soon.getDate()).padStart(2, "0")}`;
+  await page.fill("#m_date", iso);
+  await page.fill("#m_place", "Salle commune");
+  await page.click("#saveMeet");
+  await page.fill("#p_text", "Quand sera refait le toit ?");
+  await page.press("#p_text", "Enter");
+  await page.click(".ideas summary");
+  await page.click("[data-idea]");
+  assert.equal(await page.locator(".pts .pt").count(), 2);
+  await page.click("[data-go=cal]");
+  assert.match(await page.textContent("main"), /Assemblée annuelle/);
+  assert.match(await page.textContent("main"), /2 points à soulever/);
+  await page.click("[data-go=meet]");
+  await page.click("[data-praise]");
+  assert.equal(await page.locator(".c button.tick.on").count(), 1, "the raised point shows under its meeting, with a box for the answer");
+  await page.fill("input.ans", "Au printemps");
+  await page.press("input.ans", "Tab");
+  await page.click("[data-go=cal]"); await page.click("[data-go=meet]");
+  assert.equal(await page.inputValue("input.ans"), "Au printemps");
+  assert.equal(await page.locator(".pts .pt:not(.done)").count(), 1, "one point left to raise");
+  await page.click("[data-go=home]");
+  await page.click(".install summary >> text=Effacer");
+  await page.click("#wipe"); await page.click("#wipe");
+  assert.match(await page.textContent("main"), /C'est effacé/);
+  await page.click("[data-go=meet]");
+  assert.equal(await page.locator(".pts .pt").count(), 0);
   assert.deepEqual(errors, []);
 });

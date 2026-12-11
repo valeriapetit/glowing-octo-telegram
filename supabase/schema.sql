@@ -1,4 +1,4 @@
--- Home Sweet Home — database, alpha 0.01
+-- Home Sweet Home — database, alpha 0.04 (meetings and points added; still safe to re-run over 0.01)
 -- Paste this whole file into Supabase → SQL Editor → New query → Run. Then do the same with seed.sql.
 -- Safe to run twice.
 
@@ -58,11 +58,36 @@ create table if not exists public.appliances (
 );
 create index if not exists appliances_user_idx on public.appliances(user_id);
 
+-- 4b. Condo owners' meetings (assemblées) and the points each person wants to raise (alpha 0.04).
+create table if not exists public.meetings (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  kind        text not null default 'annual' check (kind in ('annual', 'special')),
+  date        date not null,
+  time        text,
+  place       text,
+  notes       text,                                -- written after the meeting
+  created_at  timestamptz not null default now()
+);
+create index if not exists meetings_user_idx on public.meetings(user_id);
+create table if not exists public.meeting_points (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  meeting_id  uuid references public.meetings(id) on delete set null,  -- the meeting where it was raised
+  text        text not null check (length(text) <= 300),
+  raised      boolean not null default false,       -- not raised yet = carries over to the next meeting
+  answer      text,
+  created_at  timestamptz not null default now()
+);
+create index if not exists meeting_points_user_idx on public.meeting_points(user_id);
+
 -- 5. The locks (Row Level Security). Turned on for every table.
 alter table public.sources          enable row level security;
 alter table public.yearly_reminders enable row level security;
 alter table public.homes            enable row level security;
 alter table public.appliances       enable row level security;
+alter table public.meetings         enable row level security;
+alter table public.meeting_points   enable row level security;
 
 -- Only SIGNED-IN people may read sources and yearly dates, so nobody can download the
 -- whole source map with the public key alone. Nobody can change them from the app
@@ -80,6 +105,16 @@ drop policy if exists "own appliances" on public.appliances;
 create policy "own appliances" on public.appliances for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
-revoke all on public.sources, public.yearly_reminders, public.homes, public.appliances from anon;
+drop policy if exists "own meetings" on public.meetings;
+create policy "own meetings" on public.meetings for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+-- A point can only be linked to one of your OWN meetings.
+drop policy if exists "own points" on public.meeting_points;
+create policy "own points" on public.meeting_points for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()) and (meeting_id is null or exists (
+    select 1 from public.meetings m where m.id = meeting_id and m.user_id = (select auth.uid()))));
+
+revoke all on public.sources, public.yearly_reminders, public.homes, public.appliances, public.meetings, public.meeting_points from anon;
 grant select on public.sources, public.yearly_reminders to authenticated;
-grant select, insert, update, delete on public.homes, public.appliances to authenticated;
+grant select, insert, update, delete on public.homes, public.appliances, public.meetings, public.meeting_points to authenticated;

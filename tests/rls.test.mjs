@@ -41,3 +41,14 @@ test("same for appliances", async () => {
   assert.deepEqual((await as(B, "select * from appliances")).rows, []);
   assert.equal((await as(A, "select count(*)::int n from appliances")).rows[0].n, 1);
 });
+test("meetings and points to raise are private too", async () => {
+  const m = (await as(A, `insert into meetings(user_id, date) values ('${A}', '2027-05-20') returning id`)).rows[0].id;
+  assert.ok((await as(A, `insert into meeting_points(user_id, meeting_id, text) values ('${A}', '${m}', 'Toit ?') returning id`)).rows[0].id);
+  assert.deepEqual((await as(B, "select * from meetings")).rows, [], "B can't see A's meetings");
+  assert.deepEqual((await as(B, "select * from meeting_points")).rows, [], "B can't see A's points");
+  assert.ok((await as(B, `insert into meeting_points(user_id, meeting_id, text) values ('${B}', '${m}', 'x')`)).error, "B can't attach a point to A's meeting");
+  assert.equal((await as(B, "update meeting_points set answer = 'x' returning id")).rows.length, 0);
+  assert.ok((await as("anon", "select * from meetings")).error);
+  assert.equal((await as(A, `delete from meetings where id = '${m}' returning id`)).rows.length, 1);
+  assert.equal((await as(A, "select meeting_id from meeting_points")).rows[0].meeting_id, null, "deleting a meeting keeps its points");
+});
