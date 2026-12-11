@@ -2,6 +2,7 @@
 // One small page: sign in by emailed link, save your condo's key dates, see a calendar
 // of what's coming, each Quebec rule linked to its official source with a "checked" date.
 import { CONFIG } from "./config.js";
+import { tipBlock, tipClick, tipInput, watchThanks } from "./tipjar.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
@@ -218,10 +219,11 @@ function chrome() {
   $("#lang").textContent = lang === "fr" ? "EN" : "FR";
   $("#foot").innerHTML = `${DEMO ? `<div class="banner">${t("demo")}</div>` : ""}
     ${user ? `<div>${esc(t("signed_in_as", user.email))} · <button class="link" id="signout">${t("signout")}</button></div>` : ""}
+    ${tipBlock(t, lang)}
     <p class="alphanote">${t("alpha_note")}</p>
     <p><a class="fb" href="${feedbackUrl()}" target="_blank" rel="noopener">${t("feedback")} ↗</a></p>
     ${installBlock()}
-    <p>${t("footer")}</p><p class="ver">Home Sweet Home ${VERSION}</p>`;
+    <p>${t("footer")}</p><p class="ver">Home Sweet Home ${VERSION}</p><p>${t("copyright")}</p>`;
 }
 // Tester reports go to the Jotform "Home Sweet Home — rapports / reports" form.
 // Only the app version, language, screen size and browser are filled in: no personal data.
@@ -250,6 +252,7 @@ function draw() {
 document.addEventListener("click", async ev => {
   const el = ev.target.closest("button");
   if (!el) return;
+  if (el.closest("#tip") || el.id === "thanksX") { if (await tipClick(el, t, chrome)) chrome(); return; }
   if (el.id === "lang") { lang = lang === "fr" ? "en" : "fr"; mem.set("lang", lang); draw(); return; }
   if (el.dataset.go) { tab = el.dataset.go; editing = null; draw(); scrollTo(0, 0); return; }
   if (el.id === "signout") { await sb.auth.signOut(); return; }
@@ -274,6 +277,8 @@ document.addEventListener("click", async ev => {
     await guard(async () => { await store.deleteAppliance(el.dataset.del); S.appl = await store.appliances(); draw(); });
   }
 });
+document.addEventListener("input", ev => { tipInput(ev.target, t, lang); });
+watchThanks(t);
 document.addEventListener("submit", async ev => {
   if (ev.target.id !== "signin") return;
   ev.preventDefault();
