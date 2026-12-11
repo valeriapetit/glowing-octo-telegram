@@ -2,10 +2,11 @@
 // One small page: sign in by emailed link, save your condo's key dates, see a calendar
 // of what's coming, each Quebec rule linked to its official source with a "checked" date.
 import { CONFIG } from "./config.js";
+import { tipBlock, tipClick, tipInput, watchThanks } from "./tipjar.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.03";
+const VERSION = "alpha 0.04";
 const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -68,10 +69,41 @@ const store = {
     if (DEMO) { mem.set("appl", mem.get("appl", []).filter(x => x.id !== id)); return; }
     ok(await sb.from("appliances").delete().eq("id", id));
   },
+  meetings: () => rows("meetings", "meet", "date"),
+  saveMeeting: m => saveRow("meetings", "meet", m),
+  deleteMeeting: id => deleteRow("meetings", "meet", id),
+  points: () => rows("meeting_points", "pts", "created_at"),
+  savePoint: p => saveRow("meeting_points", "pts", p),
+  deletePoint: id => deleteRow("meeting_points", "pts", id),
+  // "Delete my data": everything this person saved (home, appliances, meetings, points).
+  async wipe() {
+    if (DEMO) { for (const k of ["home", "appl", "meet", "pts"]) localStorage.removeItem("hsh." + k); return; }
+    for (const tb of ["meeting_points", "meetings", "appliances", "homes"]) ok(await sb.from(tb).delete().eq("user_id", user.id));
+  },
 };
+// Small helpers for lists of rows: Supabase table when signed in, this device in demo mode.
+async function rows(table, key, order) {
+  if (DEMO) return mem.get(key, []).sort((a, b) => String(a[order] ?? "").localeCompare(String(b[order] ?? "")));
+  return ok(await sb.from(table).select("*").order(order));
+}
+async function saveRow(table, key, r) {
+  if (DEMO) {
+    const all = mem.get(key, []);
+    if (r.id) all[all.findIndex(x => x.id === r.id)] = { ...all.find(x => x.id === r.id), ...r };
+    else all.push({ ...r, id: String(Date.now()) + Math.random().toString(36).slice(2, 6), created_at: new Date().toISOString() });
+    mem.set(key, all); return;
+  }
+  const { id, created_at, user_id, ...row } = r;
+  if (id) ok(await sb.from(table).update(row).eq("id", id));
+  else ok(await sb.from(table).insert({ ...row, user_id: user.id }));
+}
+async function deleteRow(table, key, id) {
+  if (DEMO) { mem.set(key, mem.get(key, []).filter(x => x.id !== id)); return; }
+  ok(await sb.from(table).delete().eq("id", id));
+}
 
 // ---------- state ----------
-let tab = "cal", S = { home: null, appl: [], sources: [], yearly: [] }, editing = null;
+let tab = "cal", S = { home: null, appl: [], sources: [], yearly: [], meet: [], pts: [] }, editing = null, editMeet = null, ideasOpen = false;
 const srcById = id => S.sources.find(s => s.id === id);
 
 function legalWarranty(a) {
@@ -108,6 +140,11 @@ function buildCalendar() {
     while (d < addDays(day0(), -14)) d = new Date(d.getFullYear() + 1, d.getMonth(), d.getDate()); // renews every year
     add({ date: d, icon: "🛡️", title: t("ins_title") + (h.insurance_company ? ` · ${h.insurance_company}` : ""), nudge: t("ins_nudge"), lead: 45, sources: ["condo-insurance"] });
   }
+  for (const m of S.meet) if (m.date) {
+    const open = openPoints().length;
+    add({ date: parse(m.date), icon: "🗳️", title: meetTitle(m), lead: 10, meet: true, open, sources: ["condo-rules"],
+      nudge: daysFrom(parse(m.date)) > 2 ? t("meet_nudge_far", open) : t("meet_nudge_near", open) });
+  }
   for (const a of S.appl) if (a.warranty_end)
     add({ date: parse(a.warranty_end), icon: "🔌", title: t("war_title", applName(a)), nudge: t("war_nudge"), lead: 60, sources: ["appliance-warranty"] });
 
@@ -129,6 +166,7 @@ function eventCard(e, big) {
     <b>${esc(e.title)}</b>
     <div class="when">${dateText(e)} ${big ? `<span class="chip ${e.n <= 14 ? "w" : ""}">${whenText(e)}</span>` : ""}</div>
     ${big ? `<div>${esc(e.nudge)}</div>${e.list ? `<ul class="chk">${e.list.map(i => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}` : ""}
+    ${big && e.meet ? `<p><button class="link" data-go="meet">${t("meet_open")}</button></p>` : ""}
     ${big ? `<div class="src">${sourceLine(e.sources)}</div>` : ""}
   </div></div>`;
 }
@@ -169,7 +207,9 @@ function viewHome() {
       <div class="src">${sourceLine(["mortgage-renewal"])}</div></fieldset>
     <fieldset><legend>🛡️ ${t("insurance")}</legend><div class="fm">${inp("insurance_company", t("insurer"))}${inp("insurance_renewal", t("insurance_renewal"), "date")}</div>
       <div class="src">${sourceLine(["condo-insurance"])}</div></fieldset>
-    <p><button class="p" id="saveHome">${t("save")}</button> <span id="msg" class="ok"></span></p>`;
+    <p><button class="p" id="saveHome">${t("save")}</button> <span id="msg" class="ok"></span></p>
+    <details class="install"><summary>🗑️ ${t("wipe_title")}</summary><p>${t(DEMO ? "wipe_text_demo" : "wipe_text")}</p>
+      <p><button class="ghost" id="wipe">${t("wipe_btn")}</button></p></details>`;
 }
 
 function viewAppl() {
@@ -195,6 +235,51 @@ function viewAppl() {
     <p><button class="p" id="saveAppl">${t("save")}</button> ${e ? `<button class="ghost" id="cancelAppl">${t("cancel")}</button>` : ""}</p></fieldset>`;
 }
 
+// ---------- condo meetings (assemblées de copropriétaires) ----------
+const openPoints = () => S.pts.filter(p => !p.raised);
+const meetTitle = m => (m.kind === "special" ? t("meet_special") : t("meet_annual")) + (m.time ? ` · ${m.time}` : "");
+const nextMeeting = () => S.meet.find(m => m.date && daysFrom(parse(m.date)) >= 0);
+function viewMeet() {
+  const m = editMeet ? S.meet.find(x => x.id === editMeet) || {} : {};
+  const up = S.meet.filter(x => !x.date || daysFrom(parse(x.date)) >= 0), past = S.meet.filter(x => x.date && daysFrom(parse(x.date)) < 0).reverse();
+  const meetCard = (x, isPast) => `<div class="c"><b>🗳️ ${esc(meetTitle(x))}</b>
+    ${x.date ? `<div class="when">${fmt(x.date)} ${isPast ? "" : `<span class="chip ${daysFrom(parse(x.date)) <= 10 ? "w" : ""}">${whenText({ n: daysFrom(parse(x.date)) })}</span>`}</div>` : ""}
+    ${x.place ? `<div>📍 ${esc(x.place)}</div>` : ""}
+    ${x.notes ? `<div class="mut">📝 ${esc(x.notes)}</div>` : isPast ? `<div class="mut">${t("meet_after")}</div>` : ""}
+    ${raisedAt(x.id)}
+    <button class="link" data-medit="${esc(x.id)}">${isPast && !x.notes ? t("meet_add_notes") : t("edit")}</button><button class="link" data-mdel="${esc(x.id)}">${t("del")}</button></div>`;
+  const open = openPoints();
+  const used = new Set(S.pts.map(p => p.text));
+  const ideas = t("meet_ideas").filter(i => !used.has(i));
+  return `<h2>🗳️ ${t("meet_title")}</h2><p class="mut">${t("meet_sub")}</p>
+    <h3>📅 ${t("meet_next")}</h3>
+    ${up.length ? up.map(x => meetCard(x, false)).join("") : `<p class="mut">${t("meet_none")}</p>`}
+    <h3>✋ ${t("pts_title")}</h3><p class="mut">${t("pts_sub")}</p>
+    ${open.length ? `<div class="c pts">${open.map(p => `<div class="pt">
+      <button class="tick" data-praise="${esc(p.id)}" aria-label="${esc(t("pts_raised"))}"></button>
+      <div class="bd">${esc(p.text)}</div><button class="link" data-pdel="${esc(p.id)}">${t("del")}</button></div>`).join("")}</div>` : `<p class="mut">${t("pts_none")}</p>`}
+    <form id="ptForm" class="row2"><input id="p_text" maxlength="300" placeholder="${esc(t("pts_ph"))}" aria-label="${esc(t("pts_add"))}"><button class="p" type="submit">${t("pts_add")}</button></form>
+    ${ideas.length ? `<details class="install ideas" ${ideasOpen ? "open" : ""}><summary>💡 ${t("pts_ideas")}</summary><p class="mut">${t("pts_ideas_sub")}</p>
+      ${ideas.map(i => `<div class="pt"><div class="bd">${esc(i)}</div><button class="link" data-idea="${esc(i)}">+ ${t("pts_add")}</button></div>`).join("")}</details>` : ""}
+    <fieldset><legend>${editMeet ? t("edit") : t("meet_add")}</legend><div class="fm">
+      <label>${t("meet_kind")}<select id="m_kind"><option value="annual" ${m.kind !== "special" ? "selected" : ""}>${t("meet_annual")}</option><option value="special" ${m.kind === "special" ? "selected" : ""}>${t("meet_special")}</option></select></label>
+      <label>${t("meet_date")}<input id="m_date" type="date" value="${esc(m.date ?? "")}"></label>
+      <label>${t("meet_time")}<input id="m_time" type="time" value="${esc(m.time ?? "")}"></label>
+      <label>${t("meet_place")}<input id="m_place" maxlength="200" value="${esc(m.place ?? "")}"></label>
+      <label>${t("meet_notes")}<textarea id="m_notes" rows="3" maxlength="2000">${esc(m.notes ?? "")}</textarea></label>
+    </div><p><button class="p" id="saveMeet">${t("save")}</button> ${editMeet ? `<button class="ghost" id="cancelMeet">${t("cancel")}</button>` : ""}</p></fieldset>
+    ${past.length ? `<h3>🗂️ ${t("meet_past")}</h3>${past.map(x => meetCard(x, true)).join("")}` : ""}
+    ${S.pts.some(p => p.raised && !p.meeting_id) ? `<h3>✅ ${t("pts_done")}</h3>${raisedAt(null)}` : ""}
+    <div class="c">${t("meet_gtk")}<div class="src">${sourceLine(["condo-rules", "law-legisquebec"])}</div></div>`;
+}
+function raisedAt(meetingId) {
+  const done = S.pts.filter(p => p.raised && (p.meeting_id ?? null) === meetingId);
+  if (!done.length) return "";
+  return `<div class="pts">${done.map(p => `<div class="pt done">
+    <button class="tick on" data-punraise="${esc(p.id)}" aria-label="${esc(t("pts_reopen"))}"></button>
+    <div class="bd"><s>${esc(p.text)}</s><input class="ans" data-pans="${esc(p.id)}" maxlength="500" value="${esc(p.answer ?? "")}" placeholder="${esc(t("pts_answer"))}" aria-label="${esc(t("pts_answer"))}"></div></div>`).join("")}</div>`;
+}
+
 function viewSrc() {
   const block = cat => S.sources.filter(s => s.category === cat).map(s => `<div class="c"><b>${esc(L(s, "topic"))}</b>
     <div class="src" style="border:0;margin:0"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.owner)}, ${q(s.title)} ↗</a>
@@ -211,17 +296,18 @@ function viewSignIn(msg = "") {
 }
 
 // ---------- drawing the page ----------
-const TABS = [["cal", "📅", "tab_cal"], ["home", "🏡", "tab_home"], ["appl", "🔌", "tab_appl"], ["src", "📚", "tab_src"]];
+const TABS = [["cal", "📅", "tab_cal"], ["home", "🏡", "tab_home"], ["meet", "🗳️", "tab_meet"], ["appl", "🔌", "tab_appl"], ["src", "📚", "tab_src"]];
 function chrome() {
   document.documentElement.lang = lang;
   $("#tagline").textContent = t("tagline");
   $("#lang").textContent = lang === "fr" ? "EN" : "FR";
   $("#foot").innerHTML = `${DEMO ? `<div class="banner">${t("demo")}</div>` : ""}
     ${user ? `<div>${esc(t("signed_in_as", user.email))} · <button class="link" id="signout">${t("signout")}</button></div>` : ""}
+    ${tipBlock(t, lang)}
     <p class="alphanote">${t("alpha_note")}</p>
     <p><a class="fb" href="${feedbackUrl()}" target="_blank" rel="noopener">${t("feedback")} ↗</a></p>
     ${installBlock()}
-    <p>${t("footer")}</p><p class="ver">Home Sweet Home ${VERSION}</p>`;
+    <p>${t("footer")}</p><p class="ver">Home Sweet Home ${VERSION}</p><p>${t("copyright")}</p>`;
 }
 // Tester reports go to the Jotform "Home Sweet Home — rapports / reports" form.
 // Only the app version, language, screen size and browser are filled in: no personal data.
@@ -243,15 +329,16 @@ function draw() {
   chrome();
   const signedIn = DEMO || user;
   $("#nav").innerHTML = signedIn ? TABS.map(([id, ic, k]) => `<button class="${id === tab ? "on" : ""}" data-go="${id}"><span class="i">${ic}</span>${t(k)}</button>`).join("") : "";
-  $("#v").innerHTML = !signedIn ? viewSignIn() : tab === "home" ? viewHome() : tab === "appl" ? viewAppl() : tab === "src" ? viewSrc() : viewCal();
+  $("#v").innerHTML = !signedIn ? viewSignIn() : tab === "home" ? viewHome() : tab === "appl" ? viewAppl() : tab === "meet" ? viewMeet() : tab === "src" ? viewSrc() : viewCal();
 }
 
 // ---------- taps and clicks ----------
 document.addEventListener("click", async ev => {
   const el = ev.target.closest("button");
   if (!el) return;
+  if (el.closest("#tip") || el.id === "thanksX") { if (await tipClick(el, t, chrome)) chrome(); return; }
   if (el.id === "lang") { lang = lang === "fr" ? "en" : "fr"; mem.set("lang", lang); draw(); return; }
-  if (el.dataset.go) { tab = el.dataset.go; editing = null; draw(); scrollTo(0, 0); return; }
+  if (el.dataset.go) { tab = el.dataset.go; editing = null; editMeet = null; ideasOpen = false; draw(); scrollTo(0, 0); return; }
   if (el.id === "signout") { await sb.auth.signOut(); return; }
   if (el.id === "saveHome") {
     const v = id => $("#h_" + id).value.trim() || null;
@@ -272,9 +359,58 @@ document.addEventListener("click", async ev => {
   if (el.dataset.del) { // tap once: "Sure?" — tap again: delete (no pop-ups, they're blocked in some apps)
     if (!el.dataset.armed) { el.dataset.armed = "1"; el.textContent = t("sure_delete"); el.classList.add("danger"); return; }
     await guard(async () => { await store.deleteAppliance(el.dataset.del); S.appl = await store.appliances(); draw(); });
+    return;
+  }
+  // condo meetings
+  const reload = async () => { [S.meet, S.pts] = await Promise.all([store.meetings(), store.points()]); draw(); };
+  if (el.id === "saveMeet") {
+    const v = id => $("#m_" + id).value.trim() || null;
+    if (!v("date")) { $("#m_date").focus(); $("#m_date").insertAdjacentHTML("afterend", `<span class="old">${t("need_first")}</span>`); return; }
+    const m = { kind: v("kind"), date: v("date"), time: v("time"), place: v("place"), notes: v("notes") };
+    if (editMeet) m.id = editMeet;
+    await guard(async () => { await store.saveMeeting(m); editMeet = null; await reload(); });
+    return;
+  }
+  if (el.id === "cancelMeet") { editMeet = null; draw(); return; }
+  if (el.dataset.medit) { editMeet = el.dataset.medit; draw(); $("#m_kind").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  if (el.dataset.idea) { ideasOpen = true; await guard(async () => { await store.savePoint({ text: el.dataset.idea, raised: false }); await reload(); }); return; }
+  if (el.dataset.praise) { // ticked = raised at the next (or most recent) meeting; unticked points carry forward
+    const m = nextMeeting() || S.meet.filter(x => x.date && daysFrom(parse(x.date)) < 0).at(-1);
+    await guard(async () => { await store.savePoint({ id: el.dataset.praise, raised: true, meeting_id: m?.id ?? null }); await reload(); });
+    return;
+  }
+  if (el.dataset.punraise) { await guard(async () => { await store.savePoint({ id: el.dataset.punraise, raised: false, meeting_id: null }); await reload(); }); return; }
+  if (el.dataset.mdel || el.dataset.pdel || el.id === "wipe") { // tap once: "Sure?" — tap again: delete
+    if (!el.dataset.armed) { el.dataset.armed = "1"; el.textContent = t(el.id === "wipe" ? "wipe_sure" : "sure_delete"); el.classList.add("danger"); return; }
+    if (el.id === "wipe") {
+      await guard(async () => { await store.wipe(); S.home = null; S.appl = []; S.meet = []; S.pts = []; draw(); $("#msg").textContent = t("wipe_done"); });
+      return;
+    }
+    await guard(async () => {
+      if (el.dataset.mdel) { // its points go back to the open list
+        for (const p of S.pts.filter(p => p.meeting_id === el.dataset.mdel)) await store.savePoint({ id: p.id, meeting_id: null, raised: false });
+        await store.deleteMeeting(el.dataset.mdel);
+      } else await store.deletePoint(el.dataset.pdel);
+      await reload();
+    });
   }
 });
+// An answer typed next to a raised point is saved when you leave the box.
+document.addEventListener("change", async ev => {
+  const id = ev.target.dataset?.pans;
+  if (!id) return;
+  await guard(async () => { await store.savePoint({ id, answer: ev.target.value.trim() || null }); S.pts = await store.points(); });
+});
+document.addEventListener("input", ev => { tipInput(ev.target, t, lang); });
+watchThanks(t);
 document.addEventListener("submit", async ev => {
+  if (ev.target.id === "ptForm") {
+    ev.preventDefault();
+    const text = $("#p_text").value.trim();
+    if (!text) { $("#p_text").focus(); return; }
+    await guard(async () => { await store.savePoint({ text, raised: false }); [S.meet, S.pts] = await Promise.all([store.meetings(), store.points()]); draw(); $("#p_text").focus(); });
+    return;
+  }
   if (ev.target.id !== "signin") return;
   ev.preventDefault();
   const email = $("#email").value.trim();
@@ -292,7 +428,7 @@ async function guard(fn) {
 async function start() {
   if (!DEMO && !user) { tab = "cal"; draw(); return; }
   try {
-    [S.sources, S.yearly, S.home, S.appl] = await Promise.all([store.sources(), store.yearly(), store.home(), store.appliances()]);
+    [S.sources, S.yearly, S.home, S.appl, S.meet, S.pts] = await Promise.all([store.sources(), store.yearly(), store.home(), store.appliances(), store.meetings(), store.points()]);
   } catch (e) { console.error(e); $("#v").innerHTML = `<div class="c w">${t("load_error")}</div>`; chrome(); return; }
   draw();
 }
