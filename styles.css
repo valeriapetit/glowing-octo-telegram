@@ -196,3 +196,12 @@ nav button>span:not(.i),nav button{text-overflow:ellipsis;white-space:nowrap}
 .top{min-width:0}
 .top h1{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis}
 .top #lang{flex:none}
+/* Sign in with Google: Apple-style full-width capsule, Google's "G" (brand rules: white button, the G in colour) */
+.signin p{margin:6px 0 12px}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;border-radius:999px;border:.5px solid var(--line);background:#fff;color:#1f1f1f;font:inherit;font-size:17px;font-weight:600;cursor:pointer}
+.gbtn:active{transform:scale(.98)}
+.gbtn:disabled{opacity:.6}
+.signin .gmsg:empty{display:none}
+.signin .small{font-size:13px;margin:8px 0 0}
+.top h1{font-size:clamp(17px,5.4vw,30px);gap:6px}
+@media (max-width:340px){.top h1{font-size:16px;gap:5px}}

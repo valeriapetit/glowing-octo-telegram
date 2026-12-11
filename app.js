@@ -6,8 +6,10 @@ import { tipBlock, tipClick, tipInput, watchThanks } from "./tipjar.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.04";
-const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
+const VERSION = "alpha 0.05";
+// Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
+const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
+const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -32,31 +34,70 @@ const fmtShort = d => d.toLocaleDateString(loc(), { day: "numeric", month: "shor
 
 // ---------- data: Supabase when configured, this device when in demo mode ----------
 let sb = null, user = null;
-async function initBackend() {
-  if (DEMO) return;
+const local = () => !user; // not signed in: data lives on this device only
+// The sign-in library is only downloaded when it's needed: coming back from Google,
+// already signed in on this phone, or tapping "Continue with Google". Trial visitors load nothing extra.
+const sessionHint = () => /access_token=|error_description=/.test(location.hash) ||
+  Object.keys(localStorage).some(k => k.startsWith("sb-") && k.endsWith("-auth-token"));
+async function loadSb() {
+  if (sb) return sb;
   const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
   sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, {
     auth: { flowType: "implicit", persistSession: true, detectSessionInUrl: true },
   });
+  return sb;
+}
+async function initBackend() {
+  if (!HAS_BACKEND || !sessionHint()) return;
+  await loadSb();
   const { data } = await sb.auth.getSession();
   user = data.session?.user ?? null;
+  if (/access_token=|error_description=/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
   sb.auth.onAuthStateChange((_e, s) => {
     const u = s?.user ?? null;
     if (u?.id !== user?.id) { user = u; start(); }
   });
 }
+// "Continue with Google". If Google sign-in isn't switched on yet in Supabase, say "coming soon" instead of showing an error page.
+const framed = () => { try { return window.self !== window.top; } catch { return true; } };
+async function signInWithGoogle(btn) {
+  const say = k => { const m = btn.closest(".signin")?.querySelector(".gmsg"); if (m) m.textContent = t(k); };
+  if (framed()) { say("google_framed"); return; }
+  btn.disabled = true;
+  try {
+    const r = await fetch(CONFIG.SUPABASE_URL + "/auth/v1/settings", { headers: { apikey: CONFIG.SUPABASE_ANON_KEY } });
+    if (!r.ok || !(await r.json()).external?.google) throw new Error("google sign-in is off");
+    await loadSb();
+    const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: LIVE_URL, queryParams: { prompt: "select_account" } } });
+    if (error) throw error;
+  } catch (e) { console.warn(e); say("google_soon"); btn.disabled = false; }
+}
+// First sign-in on a phone that was used in trial mode: move what's there into the new account, so nothing is typed twice.
+async function moveLocalData() {
+  const h = mem.get("home", null), appl = mem.get("appl", []), meet = mem.get("meet", []), pts = mem.get("pts", []);
+  if (!h && !appl.length && !meet.length && !pts.length) return;
+  if (S.home || S.appl.length || S.meet.length || S.pts.length) return; // the account already has data: leave both alone
+  const clean = ({ id, user_id, created_at, ...r }) => ({ ...r, user_id: user.id });
+  if (h) ok(await sb.from("homes").upsert(clean(h), { onConflict: "user_id" }));
+  if (appl.length) ok(await sb.from("appliances").insert(appl.map(clean)));
+  const ids = {};
+  for (const m of meet) ids[m.id] = ok(await sb.from("meetings").insert(clean(m)).select("id").single()).id;
+  if (pts.length) ok(await sb.from("meeting_points").insert(pts.map(p => ({ ...clean(p), meeting_id: ids[p.meeting_id] ?? null }))));
+  for (const k of ["home", "appl", "meet", "pts"]) localStorage.removeItem("hsh." + k);
+  return true;
+}
 const ok = ({ data, error }) => { if (error) throw error; return data; };
 const store = {
-  async sources() { return DEMO ? SOURCES : ok(await sb.from("sources").select("*")); },
-  async yearly() { return DEMO ? YEARLY : ok(await sb.from("yearly_reminders").select("*")); },
-  async home() { return DEMO ? mem.get("home", null) : ok(await sb.from("homes").select("*").maybeSingle()); },
+  async sources() { return local() ? SOURCES : ok(await sb.from("sources").select("*")); },
+  async yearly() { return local() ? YEARLY : ok(await sb.from("yearly_reminders").select("*")); },
+  async home() { return local() ? mem.get("home", null) : ok(await sb.from("homes").select("*").maybeSingle()); },
   async saveHome(h) {
-    if (DEMO) { mem.set("home", h); return h; }
+    if (local()) { mem.set("home", h); return h; }
     return ok(await sb.from("homes").upsert({ ...h, user_id: user.id }, { onConflict: "user_id" }).select().single());
   },
-  async appliances() { return DEMO ? mem.get("appl", []) : ok(await sb.from("appliances").select("*").order("bought")); },
+  async appliances() { return local() ? mem.get("appl", []) : ok(await sb.from("appliances").select("*").order("bought")); },
   async saveAppliance(a) {
-    if (DEMO) {
+    if (local()) {
       const all = mem.get("appl", []);
       if (a.id) all[all.findIndex(x => x.id === a.id)] = a; else all.push({ ...a, id: String(Date.now()) });
       mem.set("appl", all); return;
@@ -66,7 +107,7 @@ const store = {
     else ok(await sb.from("appliances").insert({ ...row, user_id: user.id }));
   },
   async deleteAppliance(id) {
-    if (DEMO) { mem.set("appl", mem.get("appl", []).filter(x => x.id !== id)); return; }
+    if (local()) { mem.set("appl", mem.get("appl", []).filter(x => x.id !== id)); return; }
     ok(await sb.from("appliances").delete().eq("id", id));
   },
   meetings: () => rows("meetings", "meet", "date"),
@@ -77,17 +118,17 @@ const store = {
   deletePoint: id => deleteRow("meeting_points", "pts", id),
   // "Delete my data": everything this person saved (home, appliances, meetings, points).
   async wipe() {
-    if (DEMO) { for (const k of ["home", "appl", "meet", "pts"]) localStorage.removeItem("hsh." + k); return; }
+    if (local()) { for (const k of ["home", "appl", "meet", "pts"]) localStorage.removeItem("hsh." + k); return; }
     for (const tb of ["meeting_points", "meetings", "appliances", "homes"]) ok(await sb.from(tb).delete().eq("user_id", user.id));
   },
 };
 // Small helpers for lists of rows: Supabase table when signed in, this device in demo mode.
 async function rows(table, key, order) {
-  if (DEMO) return mem.get(key, []).sort((a, b) => String(a[order] ?? "").localeCompare(String(b[order] ?? "")));
+  if (local()) return mem.get(key, []).sort((a, b) => String(a[order] ?? "").localeCompare(String(b[order] ?? "")));
   return ok(await sb.from(table).select("*").order(order));
 }
 async function saveRow(table, key, r) {
-  if (DEMO) {
+  if (local()) {
     const all = mem.get(key, []);
     if (r.id) all[all.findIndex(x => x.id === r.id)] = { ...all.find(x => x.id === r.id), ...r };
     else all.push({ ...r, id: String(Date.now()) + Math.random().toString(36).slice(2, 6), created_at: new Date().toISOString() });
@@ -98,7 +139,7 @@ async function saveRow(table, key, r) {
   else ok(await sb.from(table).insert({ ...row, user_id: user.id }));
 }
 async function deleteRow(table, key, id) {
-  if (DEMO) { mem.set(key, mem.get(key, []).filter(x => x.id !== id)); return; }
+  if (local()) { mem.set(key, mem.get(key, []).filter(x => x.id !== id)); return; }
   ok(await sb.from(table).delete().eq("id", id));
 }
 
@@ -182,6 +223,7 @@ function viewCal() {
   for (const e of later) { const k = e.date.toLocaleDateString(loc(), { month: "long", year: "numeric" }); (months[k] ||= []).push(e); }
   const homeEmpty = !S.home?.mortgage_renewal && !S.home?.insurance_renewal;
   return `<h2>${t("hello")}</h2><p class="mut">${t("hello_sub")}</p>
+    ${signInCard()}
     ${homeEmpty ? `<div class="c hi">${t("start_here")}<p><button class="p" data-go="home">${t("start_btn")}</button></p></div>` : ""}
     <h3>⏰ ${t("now")}</h3>
     ${soon.length ? soon.map(e => `<div class="c ${e.n <= 14 ? "w" : ""}">${eventCard(e, true)}</div>`).join("") : `<p class="mut">${t("nothing_now")}</p>`}
@@ -208,7 +250,7 @@ function viewHome() {
     <fieldset><legend>🛡️ ${t("insurance")}</legend><div class="fm">${inp("insurance_company", t("insurer"))}${inp("insurance_renewal", t("insurance_renewal"), "date")}</div>
       <div class="src">${sourceLine(["condo-insurance"])}</div></fieldset>
     <p><button class="p" id="saveHome">${t("save")}</button> <span id="msg" class="ok"></span></p>
-    <details class="install"><summary>🗑️ ${t("wipe_title")}</summary><p>${t(DEMO ? "wipe_text_demo" : "wipe_text")}</p>
+    <details class="install"><summary>🗑️ ${t("wipe_title")}</summary><p>${t(local() ? "wipe_text_demo" : "wipe_text")}</p>
       <p><button class="ghost" id="wipe">${t("wipe_btn")}</button></p></details>`;
 }
 
@@ -289,10 +331,14 @@ function viewSrc() {
     <h3>${t("src_home")}</h3>${block("home")}<h3>${t("src_law")}</h3>${block("law")}`;
 }
 
-function viewSignIn(msg = "") {
-  return `<h2>${t("signin_title")}</h2><p>${t("signin_text")}</p>
-    <form id="signin" class="c"><label>${t("email")}<input id="email" type="email" autocomplete="email" required></label>
-    <p><button class="p" type="submit">${t("send_link")}</button></p><p id="msg">${msg}</p></form>`;
+const GOOGLE_G = `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 2.9-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.5z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>`;
+// Shown to people who aren't signed in: one button, no form, no password.
+function signInCard() {
+  if (!HAS_BACKEND || user) return "";
+  return `<div class="c signin"><b>💾 ${t("signin_card_title")}</b><p class="mut">${t("signin_card_text")}</p>
+    <button class="gbtn" id="google" type="button">${GOOGLE_G}<span>${t("google_btn")}</span></button>
+    <p class="gmsg mut small" role="status"></p>
+    <p class="small mut">${t("signin_card_privacy")} <a href="privacy.html">${t("privacy_link")}</a></p></div>`;
 }
 
 // ---------- drawing the page ----------
@@ -301,13 +347,13 @@ function chrome() {
   document.documentElement.lang = lang;
   $("#tagline").textContent = t("tagline");
   $("#lang").textContent = lang === "fr" ? "EN" : "FR";
-  $("#foot").innerHTML = `${DEMO ? `<div class="banner">${t("demo")}</div>` : ""}
+  $("#foot").innerHTML = `${local() ? `<div class="banner">${t(HAS_BACKEND ? "trial" : "demo")}</div>` : ""}
     ${user ? `<div>${esc(t("signed_in_as", user.email))} · <button class="link" id="signout">${t("signout")}</button></div>` : ""}
     ${tipBlock(t, lang)}
     <p class="alphanote">${t("alpha_note")}</p>
     <p><a class="fb" href="${feedbackUrl()}" target="_blank" rel="noopener">${t("feedback")} ↗</a></p>
     ${installBlock()}
-    <p>${t("footer")}</p><p class="ver">Home Sweet Home ${VERSION}</p><p>${t("copyright")}</p>`;
+    <p>${t("footer")}</p><p><a href="privacy.html">${t("privacy_link")}</a></p><p class="ver">Home Sweet Home ${VERSION}</p><p>${t("copyright")}</p>`;
 }
 // Tester reports go to the Jotform "Home Sweet Home — rapports / reports" form.
 // Only the app version, language, screen size and browser are filled in: no personal data.
@@ -327,9 +373,8 @@ function installBlock() {
 }
 function draw() {
   chrome();
-  const signedIn = DEMO || user;
-  $("#nav").innerHTML = signedIn ? TABS.map(([id, ic, k]) => `<button class="${id === tab ? "on" : ""}" data-go="${id}"><span class="i">${ic}</span>${t(k)}</button>`).join("") : "";
-  $("#v").innerHTML = !signedIn ? viewSignIn() : tab === "home" ? viewHome() : tab === "appl" ? viewAppl() : tab === "meet" ? viewMeet() : tab === "src" ? viewSrc() : viewCal();
+  $("#nav").innerHTML = TABS.map(([id, ic, k]) => `<button class="${id === tab ? "on" : ""}" data-go="${id}"><span class="i">${ic}</span>${t(k)}</button>`).join("");
+  $("#v").innerHTML = tab === "home" ? viewHome() : tab === "appl" ? viewAppl() : tab === "meet" ? viewMeet() : tab === "src" ? viewSrc() : viewCal();
 }
 
 // ---------- taps and clicks ----------
@@ -339,6 +384,7 @@ document.addEventListener("click", async ev => {
   if (el.closest("#tip") || el.id === "thanksX") { if (await tipClick(el, t, chrome)) chrome(); return; }
   if (el.id === "lang") { lang = lang === "fr" ? "en" : "fr"; mem.set("lang", lang); draw(); return; }
   if (el.dataset.go) { tab = el.dataset.go; editing = null; editMeet = null; ideasOpen = false; draw(); scrollTo(0, 0); return; }
+  if (el.id === "google") { await signInWithGoogle(el); return; }
   if (el.id === "signout") { await sb.auth.signOut(); return; }
   if (el.id === "saveHome") {
     const v = id => $("#h_" + id).value.trim() || null;
@@ -411,11 +457,6 @@ document.addEventListener("submit", async ev => {
     await guard(async () => { await store.savePoint({ text, raised: false }); [S.meet, S.pts] = await Promise.all([store.meetings(), store.points()]); draw(); $("#p_text").focus(); });
     return;
   }
-  if (ev.target.id !== "signin") return;
-  ev.preventDefault();
-  const email = $("#email").value.trim();
-  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
-  $("#msg").textContent = error ? t("signin_error") : t("link_sent", email);
 });
 async function guard(fn) {
   try { await fn(); } catch (e) {
@@ -426,9 +467,10 @@ async function guard(fn) {
 
 // ---------- start ----------
 async function start() {
-  if (!DEMO && !user) { tab = "cal"; draw(); return; }
   try {
-    [S.sources, S.yearly, S.home, S.appl, S.meet, S.pts] = await Promise.all([store.sources(), store.yearly(), store.home(), store.appliances(), store.meetings(), store.points()]);
+    const load = async () => { [S.sources, S.yearly, S.home, S.appl, S.meet, S.pts] = await Promise.all([store.sources(), store.yearly(), store.home(), store.appliances(), store.meetings(), store.points()]); };
+    await load();
+    if (user && await moveLocalData()) await load();
   } catch (e) { console.error(e); $("#v").innerHTML = `<div class="c w">${t("load_error")}</div>`; chrome(); return; }
   draw();
 }
