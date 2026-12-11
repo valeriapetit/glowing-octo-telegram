@@ -218,8 +218,16 @@ function chrome() {
   $("#lang").textContent = lang === "fr" ? "EN" : "FR";
   $("#foot").innerHTML = `${DEMO ? `<div class="banner">${t("demo")}</div>` : ""}
     ${user ? `<div>${esc(t("signed_in_as", user.email))} · <button class="link" id="signout">${t("signout")}</button></div>` : ""}
+    <p><a class="fb" href="${feedbackUrl()}" target="_blank" rel="noopener">${t("feedback")} ↗</a></p>
     ${installBlock()}
     <p>${t("footer")}</p><p class="ver">Home Sweet Home · ${VERSION}</p>`;
+}
+// Tester reports go to the Jotform "Home Sweet Home — rapports / reports" form.
+// Only the app version, language, screen size and browser are filled in: no personal data.
+const FEEDBACK_FORM = "https://form.jotform.com/263444800514048";
+function feedbackUrl() {
+  const device = `${navigator.userAgent} · ${screen.width}x${screen.height} · ${lang}`.slice(0, 250);
+  return `${FEEDBACK_FORM}?version=${encodeURIComponent(VERSION)}&device=${encodeURIComponent(device)}`;
 }
 // "Add to your home screen": the steps for this phone come first; hidden once installed.
 function installBlock() {

@@ -92,3 +92,4 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 @media (prefers-reduced-transparency:reduce){:root{--card:var(--bg)}.c,fieldset,details.month,nav,nav button,button.ghost,.install{-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-contrast:more){:root{--line:rgba(127,127,127,.6)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+footer a.fb{display:inline-flex;align-items:center;min-height:44px;color:var(--acc);font-weight:600;font-size:15px}

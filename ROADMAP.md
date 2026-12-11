@@ -2,7 +2,7 @@
 
 How a typical web developer gets a prototype in front of testers quickly: put it online first, lock down
 the data, test automatically on every change, then invite a few people and listen.
-Everything here stays at $0. Each line becomes one Jira task in the **HSH** project; the headings are the epics.
+Everything here stays at $0. Each line becomes one Jira task on the Home Sweet Home Jira site (hshbugtracker.atlassian.net); the headings are the epics.
 
 Owner: **V** = Valeria (needs your sign-in), **C** = Claude.  Status: ✅ done · ⏳ next · ⬜ later
 
@@ -21,9 +21,10 @@ Owner: **V** = Valeria (needs your sign-in), **C** = Claude.  Status: ✅ done �
 |---|------|-------|--------|
 | 7 | Free email sender for sign-in links (e.g. Resend free plan), key stored in Supabase settings only | V + C | ⬜ |
 | 8 | Invite-only alpha: turn off open sign-ups in Supabase, invite friends by email from the dashboard | V | ⬜ |
-| 9 | In-app feedback button (FR/EN), like Trajet's | C | ⬜ |
+| 9 | In-app feedback link (FR/EN) to the Jotform "Home Sweet Home — rapports / reports" form, like Trajet's; fills in version + device | C | ✅ |
+| 9b | Jotform → Jira: each tester report creates a Jira issue automatically (Jotform Settings → Integrations → Jira) | V | ⏳ |
 | 10 | Tester one-pager: what to try, how to report (from GUIDE.html "What to test") | C | ⬜ |
-| 11 | Privacy notice FR/EN for Quebec's Law 25: what's collected, why, who's responsible, how to delete | C (draft) + V (approve) | ⬜ |
+| 11 | Privacy notice FR/EN for Quebec's Law 25: what's collected, why, who's responsible, how to delete; mention that reports go to Jotform | C (draft) + V (approve) | ⬜ |
 | 12 | "Delete my data" button (removes home + appliances + account) | C | ⬜ |
 
 ## Epic 3 — Testing on every change (smoke tests)

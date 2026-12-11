@@ -27,6 +27,9 @@ test("page loads in French with the version number and no errors", async () => {
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
   assert.match(await page.textContent("footer"), /alpha 0\.01/);
+  const fb = new URL(await page.getAttribute("footer a.fb", "href"));
+  assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.01");
   assert.deepEqual(errors, []);
 });
 
