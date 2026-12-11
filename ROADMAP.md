@@ -81,3 +81,13 @@ Goal: never walk into the annual meeting unprepared. Keep the meeting dates and 
 | 41 | Official sources for the rules (Civil Code articles on the assembly and notice, Bill 16 / Law 2019-28 obligations), each with a "last checked" date | C | ⬜ |
 | 42 | After the meeting: note decisions, link the minutes (procès-verbal) received, and carry unanswered points to the next meeting | C | ⬜ |
 | 43 | Database: `meetings` and `meeting_points` tables, each person sees only their own (privacy test added to `rls.test.mjs`) | C | ⬜ |
+
+## Epic 8 — Tips and keeping costs near $0 (shared by all apps)
+Goal: many small, useful apps, paid for by tips. Only paid items: the Claude plan, and later maybe one cheap host for everything.
+
+| # | Task | Owner | Status |
+|---|------|-------|--------|
+| 44 | Tip jar in Home Sweet Home, same as Trajet's (amounts, links, wording, privacy line) | C | ⬜ |
+| 45 | Free hosting that allows private code and tips: Cloudflare Pages free plan with a private repo (GitHub Pages needs a public repo on the free plan; Vercel's free plan is for non-commercial use) | V + C | ⬜ |
+| 46 | Supabase free plan allows only 2 active projects: share one Supabase project across apps (one schema per app), or keep small apps account-free (data stays on the phone) | C | ⬜ |
+| 47 | One page listing every app, what it costs per month (target $0) and tips received | C | ⬜ |
