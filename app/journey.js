@@ -36,29 +36,99 @@ export function viewJourney({ t, esc, home }) {
     <p class="mut small center"><button class="link" data-stage="owner">${t("q_already")}</button></p>`;
 }
 
-// The peek: read-only, one tap to close, nothing to fill in.
+// The peek and the unlock share one list: what waits behind the fog.
+// when: how often it comes back (kept general on purpose: real dates come from the calendar's sources).
+const AHEAD = [
+  { k: "welcome", when: "first" }, { k: "taxes", when: "yearly" }, { k: "insurance", when: "yearly" },
+  { k: "warranties", when: "once" }, { k: "meetings", when: "yearly" }, { k: "monthly", when: "monthly" },
+];
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// The rubber band Apple uses at edges: the further you pull, the less it follows.
+const rubber = (x, dim, c = 0.55) => (x * dim * c) / (dim + c * x);
+
+// The peek: a bottom sheet, read-only. Close it with the button, a tap outside, Escape,
+// or by dragging it down (it follows the finger and keeps the speed of the throw).
 export function openPeek(t) {
-  const items = ["welcome", "taxes", "insurance", "warranties", "meetings", "monthly"];
   const d = document.createElement("dialog");
   d.className = "sheet"; d.setAttribute("aria-labelledby", "peekT");
-  d.innerHTML = `<h2 id="peekT" tabindex="-1" autofocus>🔭 ${t("peek_title")}</h2><p class="mut">${t("peek_sub")}</p>
-    <ul class="peekl">${items.map(i => `<li><b>${t("peek_" + i)}</b><span class="mut">${t("peek_" + i + "_d")}</span></li>`).join("")}</ul>
+  d.innerHTML = `<div class="sheethead"><div class="grab" aria-hidden="true"></div>
+    <h2 id="peekT" tabindex="-1" autofocus>🔭 ${t("peek_title")}</h2><p class="mut">${t("peek_sub")}</p></div>
+    <ol class="peekl">${AHEAD.map((a, i) => `<li style="--i:${i}"><span class="dot" aria-hidden="true">${LOCK}</span><span class="pb"><span class="when">${t("when_" + a.when)}</span><b>${t("peek_" + a.k)}</b><span class="mut">${t("peek_" + a.k + "_d")}</span></span></li>`).join("")}</ol>
     <p class="calm">${t("peek_calm")}</p><p><button class="p wide" id="peekClose">${t("peek_close")}</button></p>`;
   document.body.append(d);
+
+  let leaving = false;
+  const leave = (ms = 260) => {
+    if (leaving) return; leaving = true;
+    if (reduced()) return d.close();
+    d.classList.add("out");
+    d.style.transition = `transform ${ms}ms cubic-bezier(.4,0,1,1)`;
+    d.style.transform = `translateY(${d.offsetHeight + 24}px)`;
+    const done = () => d.open && d.close();
+    d.addEventListener("transitionend", done, { once: true }); setTimeout(done, ms + 80);
+  };
+  d.addEventListener("cancel", e => { e.preventDefault(); leave(); });
   d.addEventListener("close", () => { d.remove(); document.querySelector("#peek")?.focus(); });
-  d.addEventListener("click", e => { if (e.target === d || e.target.id === "peekClose") d.close(); });
+  d.addEventListener("click", e => { if (!moved && (e.target === d || e.target.id === "peekClose")) leave(); });
+
+  // Drag to dismiss, from the handle and title area (the list itself can still scroll).
+  const head = d.querySelector(".sheethead");
+  let y0 = null, dy = 0, moved = false, hist = [];
+  head.addEventListener("pointerdown", e => {
+    if (e.button > 0 || leaving) return;
+    y0 = e.clientY; dy = 0; moved = false; hist = [[e.timeStamp, e.clientY]];
+    head.setPointerCapture(e.pointerId);
+    d.style.transition = "none";
+  });
+  head.addEventListener("pointermove", e => {
+    if (y0 === null) return;
+    const raw = e.clientY - y0;
+    if (!moved && Math.abs(raw) < 6) return;
+    moved = true;
+    dy = raw >= 0 ? raw : -rubber(-raw, d.offsetHeight);
+    d.style.transform = `translateY(${dy}px)`;
+    hist.push([e.timeStamp, e.clientY]); if (hist.length > 6) hist.shift();
+  });
+  const release = e => {
+    if (y0 === null) return; y0 = null;
+    if (!moved) { d.style.transition = ""; return; }
+    // Speed over the last 100 ms only: a finger that paused before letting go has thrown nothing.
+    const recent = hist.filter(([ts]) => e.timeStamp - ts <= 100);
+    const [t0, p0] = recent[0] || [0, 0], [t1, p1] = recent[recent.length - 1] || [0, 0];
+    const v = recent.length > 1 && t1 > t0 ? ((p1 - p0) / (t1 - t0)) * 1000 : 0;  // px per second
+    const projected = dy + (v / 1000) * 0.99 / (1 - 0.99);            // where the throw would land
+    if (projected > d.offsetHeight * 0.35) {
+      const rest = d.offsetHeight - dy;
+      leave(Math.round(Math.min(320, Math.max(140, (rest / Math.max(v, 900)) * 1000))));
+    } else {
+      d.style.transition = "transform .42s cubic-bezier(.2,.9,.3,1)"; d.style.transform = "";
+    }
+    setTimeout(() => { moved = false; }, 0);
+  };
+  head.addEventListener("pointerup", release); head.addEventListener("pointercancel", release);
+
   d.showModal();
 }
 
-// The unlock moment: Clé turns like a key in a lock, the fog lifts, the map opens.
+// The unlock moment, in three beats (tap anywhere to skip to the end):
+// 1. Clé turns like a key in the lock. 2. Light spills out and the fog parts like a door.
+// 3. Level up, and what was in the fog shows up, unlocked.
 export function playUnlock(t, after) {
   const d = document.createElement("dialog");
-  d.className = "unlock"; d.setAttribute("aria-labelledby", "unlT");
-  d.innerHTML = `<div class="fogl" aria-hidden="true"></div><div class="ub">${CLE}
-    <h2 id="unlT">${t("unlock_title")}</h2><p>${t("unlock_text")}</p><p><button class="p wide" id="unlockGo">${t("unlock_btn")}</button></p></div>`;
+  d.className = "unlock"; d.setAttribute("aria-labelledby", "unlT"); d.setAttribute("aria-describedby", "unlD");
+  d.innerHTML = `<div class="fogh l" aria-hidden="true"></div><div class="fogh r" aria-hidden="true"></div>
+    <div class="ub"><div class="keyw"><div class="glow" aria-hidden="true"></div>${CLE}</div>
+    <span class="lvl">${t("unlock_badge", STEPS.length + 1)}</span>
+    <h2 id="unlT">${t("unlock_title")}</h2><p id="unlD">${t("unlock_text")}</p>
+    <div class="unl"><span class="kick">${t("unlock_kicker")}</span><ul>${AHEAD.map((a, i) => `<li style="--i:${i}">✓ ${t("short_" + a.k)}</li>`).join("")}</ul></div>
+    <p class="go"><button class="p wide" id="unlockGo">${t("unlock_btn")}</button></p></div>`;
   document.body.append(d);
   d.addEventListener("close", () => { d.remove(); after(); });
-  d.querySelector("#unlockGo").addEventListener("click", () => d.close());
+  d.addEventListener("cancel", e => { if (!d.classList.contains("skip")) { e.preventDefault(); d.classList.add("skip"); } });
+  d.addEventListener("click", e => { if (e.target.id === "unlockGo") d.close(); else d.classList.add("skip"); });
   d.showModal();
   requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add("on")));
+  // A tiny "click" on phones that can vibrate, at the moment the key turns home.
+  if (!reduced()) setTimeout(() => { if (d.open && !d.classList.contains("skip")) navigator.vibrate?.([10, 60, 16]); }, 900);
 }

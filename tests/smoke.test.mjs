@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.07/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.08/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.07");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.08");
   assert.deepEqual(errors, []);
 });
 
@@ -216,4 +216,23 @@ test("'Yes, I'm home' goes straight to the regular calendar", { skip: !!process.
   await page.click("[data-stage=owner]");
   assert.match(await page.textContent("main"), /Remplir ma maison/);
   assert.equal(await page.locator("[data-stage]").count(), 0);
+});
+
+test("the peek follows the finger: a pause snaps it back, a flick closes it; the unlock can be skipped", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  const { page, errors } = await phone();
+  await page.click("[data-stage=buying]");
+  await page.click("#peek"); await page.waitForTimeout(500);
+  const drag = async (dist, steps, wait) => {
+    const g = await page.locator(".grab").boundingBox();
+    await page.mouse.move(g.x + 10, g.y + 2); await page.mouse.down();
+    for (let i = 1; i <= steps; i++) { await page.mouse.move(g.x + 10, g.y + 2 + i * dist / steps); await page.waitForTimeout(wait); }
+  };
+  await drag(120, 8, 40); await page.waitForTimeout(200); await page.mouse.up(); await page.waitForTimeout(600);
+  assert.equal(await page.locator("dialog.sheet").count(), 1, "a slow drag that pauses snaps back");
+  await drag(220, 5, 16); await page.mouse.up();
+  await page.waitForSelector("dialog.sheet", { state: "detached" });
+  await page.click("#gotKeys"); await page.waitForTimeout(200);
+  await page.mouse.click(20, 20); await page.waitForTimeout(60);
+  assert.equal(await page.locator("#unlockGo").evaluate(b => getComputedStyle(b.closest(".go")).opacity), "1", "one tap shows the end right away");
+  assert.deepEqual(errors, []);
 });
