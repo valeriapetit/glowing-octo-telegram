@@ -13,7 +13,7 @@ The same file sits in every app's repository. Change it in one, copy it to all.
 **Version number:** `alpha 0.N`, N goes up by one with every release that goes live. In apps that ship through pull requests (Trajet), N is the pull request number. The version is added to every bug report automatically.
 
 ## 2. Labels: the same in Jira and on GitHub
-One Jira site, **VP Personal Roadmap** (trajet-alpha.atlassian.net), one project per app. Every project and every repo uses these labels, so a search for one label shows that topic across all apps.
+One Jira site, **VP Personal Roadmap** (trajet-alpha.atlassian.net), one space per app. Home Sweet Home: https://trajet-alpha.atlassian.net/jira/software/projects/HSH/boards/3 Every project and every repo uses these labels, so a search for one label shows that topic across all apps.
 
 | Label | Means |
 |---|---|

@@ -2,7 +2,8 @@
 
 How a typical web developer gets a prototype in front of testers quickly: put it online first, lock down
 the data, test automatically on every change, then invite a few people and listen.
-Everything here stays at $0. Each line becomes one Jira task on the Home Sweet Home Jira site (hshbugtracker.atlassian.net); the headings are the epics.
+Everything here stays at $0. Each line is one Jira task in the HSH space of VP Personal Roadmap; the headings are the epics (HSH-1 to HSH-8).
+Board: https://trajet-alpha.atlassian.net/jira/software/projects/HSH/boards/3
 
 Owner: **V** = Valeria (needs your sign-in), **C** = Claude.  Status: ✅ done · ⏳ next · ⬜ later
 
