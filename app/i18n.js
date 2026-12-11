@@ -1,6 +1,7 @@
 // Every sentence the app shows, in French (first) and English.
 export const T = {
   fr: {
+    alpha_note: "<b>On est en alpha.</b> Home Sweet Home marche, mais c'est encore en plein test : attends-toi à quelques pépins et dis-moi quand quelque chose cloche.",
     feedback: "🐞 Un pépin, une idée, une date qui semble fausse ? Dis-le-moi",
     install_title: "📲 Ajouter à ton écran d'accueil",
     install_intro: "Mets l'appli sur ton écran d'accueil : elle s'ouvrira comme une vraie appli, en un tap.",
@@ -66,6 +67,7 @@ export const T = {
     gtk_rates: "Tu as un taux variable ou un renouvellement qui approche ? La Banque du Canada annonce ses taux 8 fois par année, à des dates fixées d'avance.",
   },
   en: {
+    alpha_note: "<b>We're in alpha.</b> Home Sweet Home works, but it's still very much in early testing: expect rough edges, and please tell me when something's off.",
     feedback: "🐞 Something off, an idea, a date that looks wrong? Tell me",
     install_title: "📲 Add to your home screen",
     install_intro: "Put the app on your home screen: it opens like a real app, in one tap.",
