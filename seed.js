@@ -50,6 +50,10 @@ export const SOURCES = [
   { id: "seasonal", category: "home", topic_fr: "Entretien saisonnier", topic_en: "Seasonal maintenance",
     title: "Entretien de la maison, guide par saison", url: "https://www.caaquebec.com/fr/conseils/entretenir-une-residence/guides/entretien-de-la-maison-guide-par-saison",
     owner: "CAA-Québec", lang: "FR", page_updated: "2020-09-18", official: false },
+  // Recommended by the app's owner (Dec 11, 2026). Not a government page: shown as a reference, not a rule.
+  { id: "condolegal", category: "home", topic_fr: "Droit de la copropriété : une bonne référence", topic_en: "Condo law: a good reference",
+    title: "condolegal.com", url: "https://www.condolegal.com/",
+    owner: "CondoLegal", lang: null, page_updated: null, official: false },
   // The three places where law changes show up first (for the later weekly check).
   { id: "law-legisquebec", category: "law", topic_fr: "Texte des lois à jour", topic_en: "Current law text",
     title: "LégisQuébec, Quoi de neuf", url: "https://legisquebec.gouv.qc.ca/en/content/neuf",
