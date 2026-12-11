@@ -3,10 +3,11 @@
 // of what's coming, each Quebec rule linked to its official source with a "checked" date.
 import { CONFIG } from "./config.js";
 import { tipBlock, tipClick, tipInput, watchThanks } from "./tipjar.js";
+import { STEPS, keysQuestion, viewJourney, openPeek, playUnlock } from "./journey.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.06";
+const VERSION = "alpha 0.07";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -216,6 +217,7 @@ const applName = a => a.name || (APPLIANCE_KINDS.find(k => k.id === a.kind) || {
 
 // ---------- screens ----------
 function viewCal() {
+  if (S.home?.stage === "buying") return viewJourney({ t, esc, home: S.home }) + signInCard();
   const cal = buildCalendar();
   const soon = cal.filter(e => e.n <= e.lead);
   const later = cal.filter(e => e.n > e.lead);
@@ -223,8 +225,7 @@ function viewCal() {
   for (const e of later) { const k = e.date.toLocaleDateString(loc(), { month: "long", year: "numeric" }); (months[k] ||= []).push(e); }
   const homeEmpty = !S.home?.mortgage_renewal && !S.home?.insurance_renewal;
   return `<h2>${t("hello")}</h2><p class="mut">${t("hello_sub")}</p>
-    ${signInCard()}
-    ${homeEmpty ? `<div class="c hi">${t("start_here")}<p><button class="p" data-go="home">${t("start_btn")}</button></p></div>` : ""}
+    ${!S.home ? keysQuestion(t) + signInCard() : signInCard() + (homeEmpty ? `<div class="c hi">${t("start_here")}<p><button class="p" data-go="home">${t("start_btn")}</button></p></div>` : "")}
     <h3>⏰ ${t("now")}</h3>
     ${soon.length ? soon.map(e => `<div class="c ${e.n <= 14 ? "w" : ""}">${eventCard(e, true)}</div>`).join("") : `<p class="mut">${t("nothing_now")}</p>`}
     <h3>📅 ${t("next12")}</h3>
@@ -385,6 +386,20 @@ document.addEventListener("click", async ev => {
   if (el.id === "lang") { lang = lang === "fr" ? "en" : "fr"; mem.set("lang", lang); draw(); return; }
   if (el.dataset.go) { tab = el.dataset.go; editing = null; editMeet = null; ideasOpen = false; draw(); scrollTo(0, 0); return; }
   if (el.id === "google") { await signInWithGoogle(el); return; }
+  // buying quest (HSH-61)
+  if (el.dataset.stage) { await guard(async () => { S.home = await store.saveHome({ ...(S.home || { first_home: true }), stage: el.dataset.stage }); draw(); scrollTo(0, 0); }); return; }
+  if (el.dataset.step) {
+    const j = new Set(S.home?.journey || []), s = el.dataset.step;
+    j.has(s) ? j.delete(s) : j.add(s);
+    await guard(async () => { S.home = await store.saveHome({ ...S.home, journey: STEPS.filter(x => j.has(x)) }); draw(); $(`[data-step="${s}"]`)?.focus(); });
+    return;
+  }
+  if (el.id === "peek") { openPeek(t); return; }
+  if (el.id === "gotKeys") {
+    const date = $("#keysDate").value || S.home?.purchase_date || null;
+    await guard(async () => { S.home = await store.saveHome({ ...S.home, stage: "owner", purchase_date: date, journey: STEPS }); playUnlock(t, () => { draw(); scrollTo(0, 0); }); });
+    return;
+  }
   if (el.id === "signout") { await sb.auth.signOut(); return; }
   if (el.id === "saveHome") {
     const v = id => $("#h_" + id).value.trim() || null;
