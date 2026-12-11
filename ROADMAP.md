@@ -67,3 +67,17 @@ Honest limit: a browser must download a web page's code to run it, so anyone det
 | 33 | Renovation log | C | ⬜ |
 | 34 | Weekly official-source check: page date → fingerprint → free model summary → your approval before going live | C | ⬜ |
 | 35 | iPhone / iPad app | C | ⬜ |
+| 36 | Monthly check-ups (12, FR/EN, written for condos in Quebec's climate) replace the 4 seasonal ones | C | ✅ |
+
+## Epic 7 — Syndicate general assemblies (assemblée des copropriétaires)
+Goal: never walk into the annual meeting unprepared. Keep the meeting dates and a running list of points to raise, with reminders before and during the meeting.
+
+| # | Task | Owner | Status |
+|---|------|-------|--------|
+| 37 | "Assemblées" screen: add a meeting (date, time, place or video link, annual or special) | C | ⬜ |
+| 38 | "Points to raise" list: add a point any time of year (e.g. water stain in the hallway, ask about the contingency fund study), tick it as "raised" and note the answer | C | ⬜ |
+| 39 | Calendar reminders: when the notice arrives (about 10 days before, the legal minimum notice), 2 days before ("review your points"), and on the day (shows the open points list) | C | ⬜ |
+| 40 | Suggested points the app proposes: maintenance log (carnet d'entretien), contingency fund study, budget and fee increase, insurance deductibles, upcoming work | C | ⬜ |
+| 41 | Official sources for the rules (Civil Code articles on the assembly and notice, Bill 16 / Law 2019-28 obligations), each with a "last checked" date | C | ⬜ |
+| 42 | After the meeting: note decisions, link the minutes (procès-verbal) received, and carry unanswered points to the next meeting | C | ⬜ |
+| 43 | Database: `meetings` and `meeting_points` tables, each person sees only their own (privacy test added to `rls.test.mjs`) | C | ⬜ |

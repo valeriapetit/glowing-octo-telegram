@@ -92,7 +92,7 @@ function buildCalendar() {
     add({ date: new Date(y, r.month - 1, r.day), approx: r.approx, icon: "🧾", title: L(r, "title"), nudge: L(r, "nudge"), lead: r.lead_days, sources: r.source_ids });
 
   for (const s of SEASONS) for (const y of [y0, y0 + 1])
-    add({ date: new Date(y, s.month - 1, s.day), icon: s.icon, title: s[lang], nudge: t("season_nudge"), lead: 14, list: s[`items_${lang}`], sources: ["seasonal"] });
+    add({ date: new Date(y, s.month - 1, s.day), icon: s.icon, title: s[lang], nudge: t("season_nudge"), lead: 7, list: s[`items_${lang}`], sources: ["seasonal"] });
 
   if (h?.purchase_date) {
     const p = parse(h.purchase_date);
