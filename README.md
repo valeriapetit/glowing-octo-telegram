@@ -3,7 +3,7 @@
 > ⚠️ **Alpha prototype.** Things will break and dates are reminders, not legal advice — always check the official source linked on each reminder.
 > Found a bug or have an idea? Use **🐞** at the bottom of the app.
 
-Current version: **alpha 0.02** (shown at the bottom of the app and added to every report).
+Current version: **alpha 0.03** (shown at the bottom of the app and added to every report).
 
 Webapp to help first-time homebuyers: a companion for first-time condo owners in Quebec (French first, English).
 Open `GUIDE.html` for the picture-book version.
