@@ -122,3 +122,14 @@ test("demo mode: condo meeting, points to raise, reminder in the calendar, delet
   assert.equal(await page.locator(".pts .pt").count(), 0);
   assert.deepEqual(errors, []);
 });
+
+test("never wider than the phone, even with a wide font (big text, other systems)", async () => {
+  const { page } = await phone();
+  await page.waitForSelector("main h2");
+  await page.addStyleTag({ content: `*{font-family:"DejaVu Sans",Verdana,sans-serif !important}` });
+  for (const tab of ["cal", "home", "meet", "appl", "src"]) {
+    if (process.env.SMOKE_URL && tab !== "cal") break; // live site: sign-in screen only
+    await page.evaluate(t => document.querySelector(`nav [data-go=${t}]`)?.click(), tab);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390, `${tab} screen is too wide`);
+  }
+});
