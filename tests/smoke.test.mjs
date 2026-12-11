@@ -33,7 +33,9 @@ test("page loads in French with the version number and no errors", async () => {
   assert.deepEqual(errors, []);
 });
 
-test("protective headers are sent", async () => {
+// GitHub Pages can't send headers: the next test checks the same rules inside the page instead.
+const noHeaders = /\.github\.io$/.test(new URL(URL_).hostname) && "GitHub Pages sends no custom headers";
+test("protective headers are sent", { skip: noHeaders }, async () => {
   const ctx = await browser.newContext();
   const res = await (await ctx.newPage()).goto(URL_);
   const h = res.headers();

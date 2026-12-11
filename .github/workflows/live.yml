@@ -1,0 +1,24 @@
+# Checks the LIVE site (HSH-25): runs after every GitHub Pages publish, every Monday, or by hand.
+# Same smoke test as on every push, but pointed at the real address (sign-in screen only).
+name: live site check
+on:
+  page_build:
+  schedule: [{ cron: "17 11 * * 1" }]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SMOKE_URL: https://valeriapetit.github.io/glowing-octo-telegram/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Give the new version a minute to reach GitHub's servers
+        if: github.event_name == 'page_build'
+        run: sleep 90
+      - run: node --test tests/smoke.test.mjs

@@ -24,9 +24,9 @@ Owner: **V** = Valeria (needs your sign-in), **C** = Claude.  Status: ✅ done �
 | 8 | Invite-only alpha: turn off open sign-ups in Supabase, invite friends by email from the dashboard | V | ⬜ |
 | 9 | In-app feedback link (FR/EN) to the Jotform "Home Sweet Home — rapports / reports" form, like Trajet's; fills in version + device | C | ✅ |
 | 9b | Jotform → Jira: each tester report creates a Jira issue automatically (Jotform Settings → Integrations → Jira) | V | ⏳ |
-| 10 | Tester one-pager: what to try, how to report (from GUIDE.html "What to test") | C | ⬜ |
-| 11 | Privacy notice FR/EN for Quebec's Law 25: what's collected, why, who's responsible, how to delete; mention that reports go to Jotform | C (draft) + V (approve) | ⬜ |
-| 12 | "Delete my data" button (removes home + appliances + account) | C | ⬜ |
+| 10 | Tester one-pager: what to try, how to report (from GUIDE.html "What to test") | C | ✅ draft in `docs/TESTERS.md` |
+| 11 | Privacy notice FR/EN for Quebec's Law 25: what's collected, why, who's responsible, how to delete; mention that reports go to Jotform | C (draft) + V (approve) | ⏳ draft in `docs/PRIVACY-DRAFT.md`, waiting for your approval (HSH-20) |
+| 12 | "Delete my data" button (removes home + appliances + account) | C | ✅ data; ⏳ account itself (see HSH-21) |
 
 ## Epic 3 — Testing on every change (smoke tests)
 | # | Task | Owner | Status |
@@ -34,7 +34,7 @@ Owner: **V** = Valeria (needs your sign-in), **C** = Claude.  Status: ✅ done �
 | 13 | Smoke test: open on a simulated iPhone/Pixel, click every screen, no errors, installable | C | ✅ `tests/smoke.test.mjs` |
 | 14 | Privacy test: two pretend users can't see or change each other's data; public key reads nothing | C | ✅ `tests/rls.test.mjs` |
 | 15 | Run both on every push (GitHub Actions) | C | ✅ `.github/workflows/test.yml` |
-| 16 | After each Vercel deploy, run the smoke test against the live address (`SMOKE_URL=…`) | C | ⬜ (needs 2) |
+| 16 | After each publish, run the smoke test against the live address (`SMOKE_URL=…`) | C | ✅ `.github/workflows/live.yml` checks the GitHub Pages address after each publish and every Monday |
 | 17 | Real-device check: install on your iPhone; borrow one Android phone | V | ⬜ |
 
 ## Epic 4 — Security and pen tests
@@ -57,7 +57,7 @@ Honest limit: a browser must download a web page's code to run it, so anyone det
 | 26 | Only the `app/` folder is published: database files, tests, guide and roadmap never go online | C | ✅ |
 | 27 | Ask search engines and AI crawlers not to index or copy (`robots.txt`, `X-Robots-Tag`) | C | ✅ |
 | 28 | Minify the app on each deploy (one-line build step) so the published code is hard to reuse | C | ⬜ |
-| 29 | Copyright notice + "all rights reserved" licence in the repo and footer | C | ⬜ |
+| 29 | Copyright notice + "all rights reserved" licence in the repo and footer | C | ✅ |
 | 30 | Keep valuable logic server-side as it grows (weekly source check, summaries) | C | ⬜ |
 
 ## Epic 6 — After the first testers (from the original plan)
@@ -75,20 +75,20 @@ Goal: never walk into the annual meeting unprepared. Keep the meeting dates and 
 
 | # | Task | Owner | Status |
 |---|------|-------|--------|
-| 37 | "Assemblées" screen: add a meeting (date, time, place or video link, annual or special) | C | ⬜ |
-| 38 | "Points to raise" list: add a point any time of year (e.g. water stain in the hallway, ask about the contingency fund study), tick it as "raised" and note the answer | C | ⬜ |
-| 39 | Calendar reminders: when the notice arrives (about 10 days before, the legal minimum notice), 2 days before ("review your points"), and on the day (shows the open points list) | C | ⬜ |
-| 40 | Suggested points the app proposes: maintenance log (carnet d'entretien), contingency fund study, budget and fee increase, insurance deductibles, upcoming work | C | ⬜ |
-| 41 | Official sources for the rules (Civil Code articles on the assembly and notice, Bill 16 / Law 2019-28 obligations), each with a "last checked" date | C | ⬜ |
-| 42 | After the meeting: note decisions, link the minutes (procès-verbal) received, and carry unanswered points to the next meeting | C | ⬜ |
-| 43 | Database: `meetings` and `meeting_points` tables, each person sees only their own (privacy test added to `rls.test.mjs`) | C | ⬜ |
+| 37 | "Assemblées" screen: add a meeting (date, time, place or video link, annual or special) | C | ✅ alpha 0.04 |
+| 38 | "Points to raise" list: add a point any time of year (e.g. water stain in the hallway, ask about the contingency fund study), tick it as "raised" and note the answer | C | ✅ alpha 0.04 |
+| 39 | Calendar reminders: when the notice arrives (about 10 days before, the legal minimum notice), 2 days before ("review your points"), and on the day (shows the open points list) | C | ✅ alpha 0.04 |
+| 40 | Suggested points the app proposes: maintenance log (carnet d'entretien), contingency fund study, budget and fee increase, insurance deductibles, upcoming work | C | ✅ alpha 0.04 |
+| 41 | Official sources for the rules (Civil Code articles on the assembly and notice, Bill 16 / Law 2019-28 obligations), each with a "last checked" date | C | ⏳ links to the official condo page + LégisQuébec; exact Civil Code article links to add (HSH-50) |
+| 42 | After the meeting: note decisions, link the minutes (procès-verbal) received, and carry unanswered points to the next meeting | C | ✅ alpha 0.04 |
+| 43 | Database: `meetings` and `meeting_points` tables, each person sees only their own (privacy test added to `rls.test.mjs`) | C | ✅ alpha 0.04 |
 
 ## Epic 8 — Tips and keeping costs near $0 (shared by all apps)
 Goal: many small, useful apps, paid for by tips. Only paid items: the Claude plan, and later maybe one cheap host for everything.
 
 | # | Task | Owner | Status |
 |---|------|-------|--------|
-| 44 | Tip jar in Home Sweet Home, same as Trajet's (amounts, links, wording, privacy line) | C | ⬜ |
+| 44 | Tip jar in Home Sweet Home, same as Trajet's (amounts, links, wording, privacy line) | C | ✅ alpha 0.04 |
 | 45 | Free hosting that allows private code and tips: Cloudflare Pages free plan with a private repo (GitHub Pages needs a public repo on the free plan; Vercel's free plan is for non-commercial use) | V + C | ⬜ |
 | 46 | Supabase free plan allows only 2 active projects: share one Supabase project across apps (one schema per app), or keep small apps account-free (data stays on the phone) | C | ⬜ |
-| 47 | One page listing every app, what it costs per month (target $0) and tips received | C | ⬜ |
+| 47 | One page listing every app, what it costs per month (target $0) and tips received | C | ⏳ `docs/COSTS.md` for Home Sweet Home; tips column when tips arrive |
