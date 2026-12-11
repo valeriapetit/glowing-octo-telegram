@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f6f5e">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="robots" content="noindex, nofollow, noarchive, noai, noimageai">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Home Sweet Home</title>
+<meta name="claude:search" content="A bilingual (French first, English) companion app for first-time condo owners in Quebec. You enter your city, purchase date, mortgage and insurance renewal dates and appliance warranties, and get a calendar of upcoming taxes, renewals and seasonal maintenance with plain-language nudges. Each rule links to its official source with a last-checked date. Calm green and cream cards, phone-first.">
+<meta name="description" content="Ton premier condo au Québec, une chose à la fois : taxes, renouvellements et entretien, avec les sources officielles.">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sweet Home">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<svg class="ground" aria-hidden="true" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
+<defs><pattern id="gp" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M0 0H28M0 0V28" style="stroke:var(--gl)"/></pattern><filter id="gb"><feGaussianBlur stdDeviation="50"/></filter></defs>
+<rect width="390" height="844" fill="url(#gp)"/>
+<circle cx="40" cy="190" r="110" style="fill:var(--glow1)" opacity=".22" filter="url(#gb)"/><circle cx="370" cy="640" r="120" style="fill:var(--glow2)" opacity=".2" filter="url(#gb)"/>
+<g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--gl)"><path d="M-10 120H200V330H410"/><path d="M200 230H120"/><path d="M60 520H300V760"/><path d="M300 620H410"/><path d="M150 520V600"/></g>
+</svg>
+<header>
+  <div class="top">
+    <h1><img src="icons/icon.svg" alt="" width="30" height="30" style="border-radius:8px">Home Sweet Home<span class="alpha">alpha</span></h1>
+    <button id="lang" class="ghost small" type="button">EN</button>
+  </div>
+  <p id="tagline" class="mut"></p>
+</header>
+<nav id="nav"></nav>
+<main id="v"><p class="mut">…</p></main>
+<footer id="foot"></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,298 @@
+// Home Sweet Home — alpha 0.01
+// One small page: sign in by emailed link, save your condo's key dates, see a calendar
+// of what's coming, each Quebec rule linked to its official source with a "checked" date.
+import { CONFIG } from "./config.js";
+import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
+import { T } from "./i18n.js";
+
+const VERSION = "alpha 0.01";
+const DEMO = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ---------- language ----------
+const mem = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem("hsh." + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("hsh." + k, JSON.stringify(v)); } catch {} },
+};
+let lang = mem.get("lang", "fr");
+const t = (k, ...a) => { const v = T[lang][k] ?? T.fr[k] ?? k; return typeof v === "function" ? v(...a) : v; };
+const L = (o, base) => o[`${base}_${lang}`] ?? o[`${base}_fr`];
+
+// ---------- dates (always local calendar days, no time-zone surprises) ----------
+const day0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const parse = s => { if (!s) return null; const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const daysFrom = d => Math.round((d - day0()) / 864e5);
+const loc = () => (lang === "fr" ? "fr-CA" : "en-CA");
+const fmt = d => { const s = (typeof d === "string" ? parse(d) : d).toLocaleDateString(loc(), { day: "numeric", month: "long", year: "numeric" }); return lang === "fr" ? s.replace(/^1 /, "1er ") : s; };
+const fmtShort = d => d.toLocaleDateString(loc(), { day: "numeric", month: "short" });
+
+// ---------- data: Supabase when configured, this device when in demo mode ----------
+let sb = null, user = null;
+async function initBackend() {
+  if (DEMO) return;
+  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+  sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, {
+    auth: { flowType: "implicit", persistSession: true, detectSessionInUrl: true },
+  });
+  const { data } = await sb.auth.getSession();
+  user = data.session?.user ?? null;
+  sb.auth.onAuthStateChange((_e, s) => {
+    const u = s?.user ?? null;
+    if (u?.id !== user?.id) { user = u; start(); }
+  });
+}
+const ok = ({ data, error }) => { if (error) throw error; return data; };
+const store = {
+  async sources() { return DEMO ? SOURCES : ok(await sb.from("sources").select("*")); },
+  async yearly() { return DEMO ? YEARLY : ok(await sb.from("yearly_reminders").select("*")); },
+  async home() { return DEMO ? mem.get("home", null) : ok(await sb.from("homes").select("*").maybeSingle()); },
+  async saveHome(h) {
+    if (DEMO) { mem.set("home", h); return h; }
+    return ok(await sb.from("homes").upsert({ ...h, user_id: user.id }, { onConflict: "user_id" }).select().single());
+  },
+  async appliances() { return DEMO ? mem.get("appl", []) : ok(await sb.from("appliances").select("*").order("bought")); },
+  async saveAppliance(a) {
+    if (DEMO) {
+      const all = mem.get("appl", []);
+      if (a.id) all[all.findIndex(x => x.id === a.id)] = a; else all.push({ ...a, id: String(Date.now()) });
+      mem.set("appl", all); return;
+    }
+    const { id, ...row } = a;
+    if (id) ok(await sb.from("appliances").update(row).eq("id", id));
+    else ok(await sb.from("appliances").insert({ ...row, user_id: user.id }));
+  },
+  async deleteAppliance(id) {
+    if (DEMO) { mem.set("appl", mem.get("appl", []).filter(x => x.id !== id)); return; }
+    ok(await sb.from("appliances").delete().eq("id", id));
+  },
+};
+
+// ---------- state ----------
+let tab = "cal", S = { home: null, appl: [], sources: [], yearly: [] }, editing = null;
+const srcById = id => S.sources.find(s => s.id === id);
+
+function legalWarranty(a) {
+  const k = APPLIANCE_KINDS.find(x => x.id === a.kind);
+  if (!k?.years || !a.bought || a.bought < LEGAL_WARRANTY_START) return null;
+  const b = parse(a.bought);
+  return { years: k.years, until: new Date(b.getFullYear() + k.years, b.getMonth(), b.getDate()) };
+}
+
+// ---------- the calendar: everything coming up in the next 12 months ----------
+function buildCalendar() {
+  const h = S.home, out = [], from = addDays(day0(), -14), to = addDays(day0(), 365);
+  const add = e => { if (e.date >= from && e.date <= to) out.push(e); };
+  const y0 = day0().getFullYear();
+  const cityOk = c => !c || (h?.city && (c === h.city || (c === "other" && h.city !== "montreal")));
+
+  for (const r of S.yearly) if (cityOk(r.city)) for (const y of [y0, y0 + 1])
+    add({ date: new Date(y, r.month - 1, r.day), approx: r.approx, icon: "🧾", title: L(r, "title"), nudge: L(r, "nudge"), lead: r.lead_days, sources: r.source_ids });
+
+  for (const s of SEASONS) for (const y of [y0, y0 + 1])
+    add({ date: new Date(y, s.month - 1, s.day), icon: s.icon, title: s[lang], nudge: t("season_nudge"), lead: 14, list: s[`items_${lang}`], sources: ["seasonal"] });
+
+  if (h?.purchase_date) {
+    const p = parse(h.purchase_date);
+    add({ date: addDays(p, 30), approx: true, icon: "🏛️", title: t("wt_title"), nudge: t("wt_nudge"), lead: 21,
+      sources: ["welcome-tax", ...(h.city === "montreal" ? ["welcome-tax-mtl"] : []), "first-home-credit"] });
+    if (h.first_home && p.getFullYear() >= 2026)
+      add({ date: new Date(p.getFullYear() + 1, 3, 30), icon: "💸", title: t("fhc_title"), nudge: t("fhc_nudge", p.getFullYear()), lead: 75, sources: ["first-home-credit"] });
+  }
+  if (h?.mortgage_renewal)
+    add({ date: parse(h.mortgage_renewal), icon: "🏦", title: t("mort_title") + (h.mortgage_lender ? ` · ${h.mortgage_lender}` : ""), nudge: t("mort_nudge"), lead: 120, sources: ["mortgage-renewal", "boc-dates"] });
+  if (h?.insurance_renewal) {
+    let d = parse(h.insurance_renewal);
+    while (d < addDays(day0(), -14)) d = new Date(d.getFullYear() + 1, d.getMonth(), d.getDate()); // renews every year
+    add({ date: d, icon: "🛡️", title: t("ins_title") + (h.insurance_company ? ` · ${h.insurance_company}` : ""), nudge: t("ins_nudge"), lead: 45, sources: ["condo-insurance"] });
+  }
+  for (const a of S.appl) if (a.warranty_end)
+    add({ date: parse(a.warranty_end), icon: "🔌", title: t("war_title", applName(a)), nudge: t("war_nudge"), lead: 60, sources: ["appliance-warranty"] });
+
+  return out.sort((a, b) => a.date - b.date).map(e => ({ ...e, n: daysFrom(e.date) }));
+}
+
+// ---------- little building blocks ----------
+function sourceLine(ids) {
+  return (ids || []).map(srcById).filter(Boolean).map(s => {
+    const old = daysFrom(parse(s.last_checked)) < -400;
+    return `<div>${s.official ? t("official_source") : t("home_tip")}${lang === "fr" ? " :" : ":"} <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.owner)}, ${q(s.title)} ↗</a>
+      <span class="ck">· ${t("checked_on", fmt(s.last_checked))}</span>${old ? ` <span class="old">· ${t("recheck")}</span>` : ""}</div>`;
+  }).join("");
+}
+const whenText = e => e.n === 0 ? t("today") : e.n < 0 ? t("ago_days", -e.n) : t("in_days", e.n);
+const dateText = e => (e.approx ? t("around") + " " : "") + fmt(e.date);
+function eventCard(e, big) {
+  return `<div class="ev"><div class="ic">${e.icon}</div><div class="bd">
+    <b>${esc(e.title)}</b>
+    <div class="when">${dateText(e)} ${big ? `<span class="chip ${e.n <= 14 ? "w" : ""}">${whenText(e)}</span>` : ""}</div>
+    ${big ? `<div>${esc(e.nudge)}</div>${e.list ? `<ul class="chk">${e.list.map(i => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}` : ""}
+    ${big ? `<div class="src">${sourceLine(e.sources)}</div>` : ""}
+  </div></div>`;
+}
+const q = s => lang === "fr" ? `« ${esc(s)} »` : `“${esc(s)}”`;
+const applName = a => a.name || (APPLIANCE_KINDS.find(k => k.id === a.kind) || {})[lang] || "";
+
+// ---------- screens ----------
+function viewCal() {
+  const cal = buildCalendar();
+  const soon = cal.filter(e => e.n <= e.lead);
+  const later = cal.filter(e => e.n > e.lead);
+  const months = {};
+  for (const e of later) { const k = e.date.toLocaleDateString(loc(), { month: "long", year: "numeric" }); (months[k] ||= []).push(e); }
+  const homeEmpty = !S.home?.mortgage_renewal && !S.home?.insurance_renewal;
+  return `<h2>${t("hello")}</h2><p class="mut">${t("hello_sub")}</p>
+    ${homeEmpty ? `<div class="c hi">${t("start_here")}<p><button class="p" data-go="home">${t("start_btn")}</button></p></div>` : ""}
+    <h3>⏰ ${t("now")}</h3>
+    ${soon.length ? soon.map(e => `<div class="c ${e.n <= 14 ? "w" : ""}">${eventCard(e, true)}</div>`).join("") : `<p class="mut">${t("nothing_now")}</p>`}
+    <h3>📅 ${t("next12")}</h3>
+    ${Object.entries(months).map(([m, es]) => `<details class="month"><summary><span>${m.charAt(0).toUpperCase() + m.slice(1)}</span><span class="mut">${es.map(e => e.icon).join(" ")}</span></summary>
+      ${es.map(e => `<div class="row">${eventCard(e, true)}</div>`).join("")}</details>`).join("")}
+    <h3>💡 ${t("good_to_know")}</h3>
+    ${[["gtk_condo", "condo-rules"], ["gtk_warranty", "appliance-warranty"], ["gtk_rates", "boc-dates"]].map(([k, s]) =>
+      `<div class="c">${t(k)}<div class="src">${sourceLine([s])}</div></div>`).join("")}`;
+}
+
+function viewHome() {
+  const h = S.home || { first_home: true };
+  const inp = (id, label, type = "text") => `<label>${label}<input id="h_${id}" type="${type}" value="${esc(h[id] ?? "")}"></label>`;
+  return `<h2>🏡 ${t("home_title")}</h2><p class="mut">${t("home_sub")}</p>
+    <fieldset><legend>🏠 ${esc(h.name || t("home_title"))}</legend><div class="fm">
+      ${inp("name", t("home_name"))}
+      <label>${t("city")}<select id="h_city"><option value=""></option>${CITIES.map(c => `<option value="${c.id}" ${c.id === h.city ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
+      ${inp("purchase_date", t("purchase"), "date")}
+      <label class="check"><input id="h_first_home" type="checkbox" ${h.first_home ? "checked" : ""}> ${t("first_home")}</label>
+    </div></fieldset>
+    <fieldset><legend>🏦 ${t("mortgage")}</legend><div class="fm">${inp("mortgage_lender", t("lender"))}${inp("mortgage_renewal", t("mortgage_renewal"), "date")}</div>
+      <div class="src">${sourceLine(["mortgage-renewal"])}</div></fieldset>
+    <fieldset><legend>🛡️ ${t("insurance")}</legend><div class="fm">${inp("insurance_company", t("insurer"))}${inp("insurance_renewal", t("insurance_renewal"), "date")}</div>
+      <div class="src">${sourceLine(["condo-insurance"])}</div></fieldset>
+    <p><button class="p" id="saveHome">${t("save")}</button> <span id="msg" class="ok"></span></p>`;
+}
+
+function viewAppl() {
+  const e = editing ? S.appl.find(a => a.id === editing) : null, a = e || {};
+  const cards = S.appl.map(x => {
+    const lw = legalWarranty(x), k = APPLIANCE_KINDS.find(k => k.id === x.kind);
+    return `<div class="c"><b>🔌 ${esc(applName(x))}</b> <span class="mut">${x.name && k ? esc(k[lang]) : ""}</span>
+      ${x.bought ? `<div class="when">${t("bought")}${lang === "fr" ? " :" : ":"} ${fmt(x.bought)}</div>` : ""}
+      ${x.warranty_end ? `<div>${t("warranty_end")}${lang === "fr" ? " :" : ":"} ${fmt(x.warranty_end)}</div>` : ""}
+      ${lw ? `<div class="ok">${t("legal_warranty", fmt(lw.until), lw.years)}</div><div class="src">${sourceLine(["appliance-warranty"])}</div>` : ""}
+      ${x.note ? `<div class="mut">${esc(x.note)}</div>` : ""}
+      <button class="link" data-edit="${esc(x.id)}">${t("edit")}</button><button class="link" data-del="${esc(x.id)}">${t("del")}</button></div>`;
+  }).join("");
+  return `<h2>🔌 ${t("appl_title")}</h2><p class="mut">${t("appl_sub")}</p>
+    ${cards || `<p class="mut">${t("appl_none")}</p>`}
+    <fieldset><legend>${e ? t("edit") : t("appl_add")}</legend><div class="fm">
+      <label>${t("kind")}<select id="a_kind">${APPLIANCE_KINDS.map(k => `<option value="${k.id}" ${k.id === a.kind ? "selected" : ""}>${esc(k[lang])}</option>`).join("")}</select></label>
+      <label>${t("appl_name")}<input id="a_name" value="${esc(a.name ?? "")}"></label>
+      <label>${t("bought")}<input id="a_bought" type="date" value="${esc(a.bought ?? "")}"></label>
+      <label>${t("warranty_end")}<input id="a_warranty_end" type="date" value="${esc(a.warranty_end ?? "")}"></label>
+      <label>${t("note")}<input id="a_note" value="${esc(a.note ?? "")}"></label>
+    </div><p class="mut" style="font-size:14px">${t("legal_hint")}</p>
+    <p><button class="p" id="saveAppl">${t("save")}</button> ${e ? `<button class="ghost" id="cancelAppl">${t("cancel")}</button>` : ""}</p></fieldset>`;
+}
+
+function viewSrc() {
+  const block = cat => S.sources.filter(s => s.category === cat).map(s => `<div class="c"><b>${esc(L(s, "topic"))}</b>
+    <div class="src" style="border:0;margin:0"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.owner)}, ${q(s.title)} ↗</a>
+    <div class="ck">${s.page_updated ? t("page_updated", fmt(s.page_updated)) : t("no_page_date")} · ${t("checked_on", fmt(s.last_checked))} · ${esc(s.lang)}</div>
+    ${s.official ? "" : `<div class="old">${t("home_tip")}</div>`}</div></div>`).join("");
+  return `<h2>📚 ${t("src_title")}</h2><p class="mut">${t("src_sub")}</p>
+    <h3>${t("src_home")}</h3>${block("home")}<h3>${t("src_law")}</h3>${block("law")}`;
+}
+
+function viewSignIn(msg = "") {
+  return `<h2>${t("signin_title")}</h2><p>${t("signin_text")}</p>
+    <form id="signin" class="c"><label>${t("email")}<input id="email" type="email" autocomplete="email" required></label>
+    <p><button class="p" type="submit">${t("send_link")}</button></p><p id="msg">${msg}</p></form>`;
+}
+
+// ---------- drawing the page ----------
+const TABS = [["cal", "📅", "tab_cal"], ["home", "🏡", "tab_home"], ["appl", "🔌", "tab_appl"], ["src", "📚", "tab_src"]];
+function chrome() {
+  document.documentElement.lang = lang;
+  $("#tagline").textContent = t("tagline");
+  $("#lang").textContent = lang === "fr" ? "EN" : "FR";
+  $("#foot").innerHTML = `${DEMO ? `<div class="banner">${t("demo")}</div>` : ""}
+    ${user ? `<div>${esc(t("signed_in_as", user.email))} · <button class="link" id="signout">${t("signout")}</button></div>` : ""}
+    <p><a class="fb" href="${feedbackUrl()}" target="_blank" rel="noopener">${t("feedback")} ↗</a></p>
+    ${installBlock()}
+    <p>${t("footer")}</p><p class="ver">Home Sweet Home · ${VERSION}</p>`;
+}
+// Tester reports go to the Jotform "Home Sweet Home — rapports / reports" form.
+// Only the app version, language, screen size and browser are filled in: no personal data.
+const FEEDBACK_FORM = "https://form.jotform.com/263444800514048";
+function feedbackUrl() {
+  const device = `${navigator.userAgent} · ${screen.width}x${screen.height} · ${lang}`.slice(0, 250);
+  return `${FEEDBACK_FORM}?version=${encodeURIComponent(VERSION)}&device=${encodeURIComponent(device)}`;
+}
+// "Add to your home screen": the steps for this phone come first; hidden once installed.
+function installBlock() {
+  const ua = navigator.userAgent, android = /Android/i.test(ua);
+  const framed = (() => { try { return window.self !== window.top; } catch { return true; } })();
+  const part = k => `<h4>${t("install_" + k)}</h4><ol>${t("install_" + k + "_steps").map(x => `<li>${esc(x)}</li>`).join("")}</ol>`;
+  const parts = android ? [part("android"), part("ios")] : [part("ios"), part("android")];
+  return `<details class="install"><summary>${t("install_title")}</summary><p>${t("install_intro")}</p>${parts.join("")}
+    ${framed ? `<p class="mut">${t("install_framed")}</p>` : ""}</details>`;
+}
+function draw() {
+  chrome();
+  const signedIn = DEMO || user;
+  $("#nav").innerHTML = signedIn ? TABS.map(([id, ic, k]) => `<button class="${id === tab ? "on" : ""}" data-go="${id}"><span class="i">${ic}</span>${t(k)}</button>`).join("") : "";
+  $("#v").innerHTML = !signedIn ? viewSignIn() : tab === "home" ? viewHome() : tab === "appl" ? viewAppl() : tab === "src" ? viewSrc() : viewCal();
+}
+
+// ---------- taps and clicks ----------
+document.addEventListener("click", async ev => {
+  const el = ev.target.closest("button");
+  if (!el) return;
+  if (el.id === "lang") { lang = lang === "fr" ? "en" : "fr"; mem.set("lang", lang); draw(); return; }
+  if (el.dataset.go) { tab = el.dataset.go; editing = null; draw(); scrollTo(0, 0); return; }
+  if (el.id === "signout") { await sb.auth.signOut(); return; }
+  if (el.id === "saveHome") {
+    const v = id => $("#h_" + id).value.trim() || null;
+    const h = { ...(S.home || {}), name: v("name"), city: v("city"), purchase_date: v("purchase_date"), first_home: $("#h_first_home").checked,
+      mortgage_lender: v("mortgage_lender"), mortgage_renewal: v("mortgage_renewal"), insurance_company: v("insurance_company"), insurance_renewal: v("insurance_renewal") };
+    await guard(async () => { S.home = await store.saveHome(h); draw(); $("#msg").textContent = t("saved"); });
+    return;
+  }
+  if (el.id === "saveAppl") {
+    const v = id => $("#a_" + id).value.trim() || null;
+    const a = { kind: v("kind"), name: v("name"), bought: v("bought"), warranty_end: v("warranty_end"), note: v("note") };
+    if (editing) a.id = editing;
+    await guard(async () => { await store.saveAppliance(a); editing = null; S.appl = await store.appliances(); draw(); });
+    return;
+  }
+  if (el.id === "cancelAppl") { editing = null; draw(); return; }
+  if (el.dataset.edit) { editing = el.dataset.edit; draw(); $("#a_kind").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  if (el.dataset.del) { // tap once: "Sure?" — tap again: delete (no pop-ups, they're blocked in some apps)
+    if (!el.dataset.armed) { el.dataset.armed = "1"; el.textContent = t("sure_delete"); el.classList.add("danger"); return; }
+    await guard(async () => { await store.deleteAppliance(el.dataset.del); S.appl = await store.appliances(); draw(); });
+  }
+});
+document.addEventListener("submit", async ev => {
+  if (ev.target.id !== "signin") return;
+  ev.preventDefault();
+  const email = $("#email").value.trim();
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+  $("#msg").textContent = error ? t("signin_error") : t("link_sent", email);
+});
+async function guard(fn) {
+  try { await fn(); } catch (e) {
+    console.error(e);
+    $("#v").insertAdjacentHTML("afterbegin", `<div class="c w">${t("load_error")}</div>`); scrollTo(0, 0);
+  }
+}
+
+// ---------- start ----------
+async function start() {
+  if (!DEMO && !user) { tab = "cal"; draw(); return; }
+  try {
+    [S.sources, S.yearly, S.home, S.appl] = await Promise.all([store.sources(), store.yearly(), store.home(), store.appliances()]);
+  } catch (e) { console.error(e); $("#v").innerHTML = `<div class="c w">${t("load_error")}</div>`; chrome(); return; }
+  draw();
+}
+initBackend().then(start).catch(e => { console.error(e); $("#v").innerHTML = `<div class="c w">${t("load_error")}</div>`; });
