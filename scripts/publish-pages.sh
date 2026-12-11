@@ -14,10 +14,10 @@ cat > "$dest/README.md" <<'TXT'
 
 Companion for first-time condo owners in Quebec. This repository only hosts the published website.
 
-© 2026 Valeria Petit. All rights reserved. No licence is granted to copy, modify or redistribute this code.
+© 2026 the owner of github.com/valeriapetit. All rights reserved. No licence is granted to copy, modify or redistribute this code.
 TXT
 cat > "$dest/LICENSE" <<'TXT'
-Copyright (c) 2026 Valeria Petit. All rights reserved.
+Copyright (c) 2026 the owner of github.com/valeriapetit. All rights reserved.
 
 This code is published only so the website can be served. No permission is granted
 to copy, modify, distribute or use it, in whole or in part, without written consent.
