@@ -64,12 +64,13 @@ alter table public.yearly_reminders enable row level security;
 alter table public.homes            enable row level security;
 alter table public.appliances       enable row level security;
 
--- Anyone may READ sources and yearly dates. Nobody can change them from the app
+-- Only SIGNED-IN people may read sources and yearly dates, so nobody can download the
+-- whole source map with the public key alone. Nobody can change them from the app
 -- (you change them in the Supabase dashboard).
 drop policy if exists "read sources" on public.sources;
-create policy "read sources" on public.sources for select to anon, authenticated using (true);
+create policy "read sources" on public.sources for select to authenticated using (true);
 drop policy if exists "read yearly" on public.yearly_reminders;
-create policy "read yearly" on public.yearly_reminders for select to anon, authenticated using (true);
+create policy "read yearly" on public.yearly_reminders for select to authenticated using (true);
 
 -- A signed-in person sees and changes ONLY their own home and appliances.
 drop policy if exists "own home" on public.homes;
@@ -79,5 +80,6 @@ drop policy if exists "own appliances" on public.appliances;
 create policy "own appliances" on public.appliances for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
-grant select on public.sources, public.yearly_reminders to anon, authenticated;
+revoke all on public.sources, public.yearly_reminders, public.homes, public.appliances from anon;
+grant select on public.sources, public.yearly_reminders to authenticated;
 grant select, insert, update, delete on public.homes, public.appliances to authenticated;

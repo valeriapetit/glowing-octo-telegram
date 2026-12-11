@@ -8,4 +8,6 @@ Open `GUIDE.html` for the picture-book version.
   - `seed.js` — official sources (address + last-checked date) and yearly dates.
   - `i18n.js` — every sentence, in French and English.
 - `supabase/schema.sql` — tables and privacy locks (Row Level Security). Run first.
-- `supabase/seed.sql` — starter data, made by `node scripts/make-seed-sql.mjs`. Run second.
+- `supabase/seed.sql` — starter data, made by `npm run seed`. Run second.
+- `tests/` — smoke test (clicks through the app on a simulated phone) and privacy test (database locks). Run with `npm install` then `npm test`; GitHub runs them on every push.
+- `ROADMAP.md` — internal to-dos, mirrored in Jira.

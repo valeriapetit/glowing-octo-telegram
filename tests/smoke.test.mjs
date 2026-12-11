@@ -1,0 +1,80 @@
+// Smoke test: open the app like a phone would and click through every screen.
+// Local:            npm test
+// Against Vercel:   SMOKE_URL=https://your-app.vercel.app npm test   (checks the live site, sign-in screen only)
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { chromium, devices } from "playwright";
+import { serve } from "./serve.mjs";
+
+const local = process.env.SMOKE_URL ? null : await serve();
+const URL_ = process.env.SMOKE_URL || local.url;
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+after(async () => { await browser.close(); local?.close(); });
+
+async function phone(name = "iPhone 13") {
+  const ctx = await browser.newContext({ ...devices[name] });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => m.type() === "error" && errors.push(m.text()));
+  page.on("response", r => r.status() >= 400 && !r.url().endsWith("favicon.ico") && errors.push(`${r.status()} ${r.url()}`));
+  await page.goto(URL_);
+  return { ctx, page, errors };
+}
+
+test("page loads in French with the version number and no errors", async () => {
+  const { page, errors } = await phone();
+  await page.waitForSelector("main h2");
+  assert.equal(await page.getAttribute("html", "lang"), "fr");
+  assert.match(await page.textContent("footer"), /alpha 0\.01/);
+  assert.deepEqual(errors, []);
+});
+
+test("protective headers are sent", async () => {
+  const ctx = await browser.newContext();
+  const res = await (await ctx.newPage()).goto(URL_);
+  const h = res.headers();
+  assert.match(h["x-robots-tag"] || "", /noindex/);
+  assert.match(h["content-security-policy"] || "", /frame-ancestors 'none'/);
+  assert.equal(h["x-frame-options"], "DENY");
+});
+
+test("private files are not served", async () => {
+  const ctx = await browser.newContext();
+  for (const p of ["vercel.json", "../supabase/schema.sql", "GUIDE.html", "supabase/seed.sql", ".git/config"]) {
+    const r = await ctx.request.get(new URL(p, URL_).href);
+    assert.notEqual(r.status(), 200, `${p} should not be public`);
+  }
+});
+
+test("Android: Chrome says the app is installable", async () => {
+  const { ctx, page } = await phone("Pixel 7");
+  await page.waitForTimeout(800);
+  const cdp = await ctx.newCDPSession(page);
+  const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
+  assert.deepEqual(installabilityErrors, []);
+  await page.click(".install summary");
+  assert.match(await page.textContent(".install h4"), /Android/);
+});
+
+test("demo mode: fill in a home and an appliance, see reminders, switch language", { skip: !!process.env.SMOKE_URL && "live site needs sign-in" }, async () => {
+  const { page, errors } = await phone();
+  await page.click("[data-go=home]");
+  await page.selectOption("#h_city", "montreal");
+  const soon = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  await page.fill("#h_insurance_renewal", soon);
+  await page.click("#saveHome");
+  await page.click("[data-go=appl]");
+  await page.selectOption("#a_kind", "fridge");
+  await page.fill("#a_bought", "2026-11-01");
+  await page.click("#saveAppl");
+  assert.match(await page.textContent("main"), /6 ans/);
+  await page.click("[data-del]"); await page.click("[data-del]");
+  await page.click("[data-go=cal]");
+  assert.match(await page.textContent("main"), /assurance condo/);
+  await page.click("#lang");
+  assert.match(await page.textContent("main"), /condo insurance/i);
+  await page.click("[data-go=src]");
+  assert.ok(await page.locator("main a[href^='https://']").count() >= 15);
+  assert.deepEqual(errors, []);
+});

@@ -1,0 +1,43 @@
+// Privacy test: the database locks (Row Level Security) in supabase/schema.sql.
+// Runs the real SQL in a throwaway Postgres (PGlite), with two pretend users.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+
+const A = "11111111-1111-1111-1111-111111111111", B = "22222222-2222-2222-2222-222222222222";
+const db = new PGlite();
+await db.exec(`create role anon; create role authenticated;
+  create schema auth; create table auth.users(id uuid primary key);
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.sub', true),'')::uuid $$;
+  grant usage on schema auth to anon, authenticated; grant usage on schema public to anon, authenticated;
+  insert into auth.users values ('${A}'),('${B}');`);
+const sql = f => readFile(new URL(`../supabase/${f}`, import.meta.url), "utf8");
+for (const f of ["schema.sql", "schema.sql", "seed.sql", "seed.sql"]) await db.exec(await sql(f)); // twice: safe to re-run
+
+async function as(who, q) {
+  await db.exec(`set role ${who === "anon" ? "anon" : "authenticated"}; select set_config('request.jwt.sub', '${who === "anon" ? "" : who}', false);`);
+  try { return { rows: (await db.query(q)).rows }; } catch (e) { return { error: e.message }; } finally { await db.exec("reset role"); }
+}
+
+test("someone with only the public key can't read or change anything", async () => {
+  assert.ok((await as("anon", "select * from sources")).error);
+  assert.ok((await as("anon", "select * from homes")).error);
+  assert.ok((await as("anon", "update sources set url = 'x'")).error);
+});
+test("a signed-in person can read the sources but not change them", async () => {
+  assert.equal((await as(A, "select count(*)::int n from sources")).rows[0].n, 17);
+  assert.ok((await as(A, "update sources set url = 'x'")).error);
+});
+test("each person sees and changes only their own home", async () => {
+  assert.equal((await as(A, `insert into homes(user_id, city) values ('${A}', 'montreal') returning city`)).rows[0].city, "montreal");
+  assert.ok((await as(B, `insert into homes(user_id, city) values ('${A}', 'laval')`)).error, "B can't write as A");
+  assert.deepEqual((await as(B, "select * from homes")).rows, [], "B can't see A's home");
+  assert.equal((await as(B, "update homes set city = 'laval' returning id")).rows.length, 0, "B can't edit A's home");
+  assert.equal((await as(B, "delete from homes returning id")).rows.length, 0, "B can't delete A's home");
+});
+test("same for appliances", async () => {
+  await as(A, `insert into appliances(user_id, name) values ('${A}', 'Frigo')`);
+  assert.deepEqual((await as(B, "select * from appliances")).rows, []);
+  assert.equal((await as(A, "select count(*)::int n from appliances")).rows[0].n, 1);
+});

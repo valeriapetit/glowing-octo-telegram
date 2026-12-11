@@ -1,0 +1,68 @@
+# Home Sweet Home — roadmap (internal)
+
+How a typical web developer gets a prototype in front of testers quickly: put it online first, lock down
+the data, test automatically on every change, then invite a few people and listen.
+Everything here stays at $0. Each line becomes one Jira task in the **HSH** project; the headings are the epics.
+
+Owner: **V** = Valeria (needs your sign-in), **C** = Claude.  Status: ✅ done · ⏳ next · ⬜ later
+
+## Epic 1 — Put the test version online (this week)
+| # | Task | Owner | Status |
+|---|------|-------|--------|
+| 1 | Push first version to GitHub (private repo) | C | ✅ |
+| 2 | Vercel: import repo, Root Directory `app`, Framework "Other", Deploy | V | ⏳ |
+| 3 | Supabase: new project (Canada), run `schema.sql` then `seed.sql` | V | ⏳ |
+| 4 | Put Supabase URL + public key in `app/config.js`, push | C | ⏳ (needs 3) |
+| 5 | Supabase → Authentication → URL Configuration: Site URL + Redirect URLs = Vercel address | V | ⏳ (needs 2) |
+| 6 | Sign in on your own phone, enter real dates, check from a second device | V | ⏳ |
+
+## Epic 2 — Invite the first testers (friends)
+| # | Task | Owner | Status |
+|---|------|-------|--------|
+| 7 | Free email sender for sign-in links (e.g. Resend free plan), key stored in Supabase settings only | V + C | ⬜ |
+| 8 | Invite-only alpha: turn off open sign-ups in Supabase, invite friends by email from the dashboard | V | ⬜ |
+| 9 | In-app feedback button (FR/EN), like Trajet's | C | ⬜ |
+| 10 | Tester one-pager: what to try, how to report (from GUIDE.html "What to test") | C | ⬜ |
+| 11 | Privacy notice FR/EN for Quebec's Law 25: what's collected, why, who's responsible, how to delete | C (draft) + V (approve) | ⬜ |
+| 12 | "Delete my data" button (removes home + appliances + account) | C | ⬜ |
+
+## Epic 3 — Testing on every change (smoke tests)
+| # | Task | Owner | Status |
+|---|------|-------|--------|
+| 13 | Smoke test: open on a simulated iPhone/Pixel, click every screen, no errors, installable | C | ✅ `tests/smoke.test.mjs` |
+| 14 | Privacy test: two pretend users can't see or change each other's data; public key reads nothing | C | ✅ `tests/rls.test.mjs` |
+| 15 | Run both on every push (GitHub Actions) | C | ✅ `.github/workflows/test.yml` |
+| 16 | After each Vercel deploy, run the smoke test against the live address (`SMOKE_URL=…`) | C | ⬜ (needs 2) |
+| 17 | Real-device check: install on your iPhone; borrow one Android phone | V | ⬜ |
+
+## Epic 4 — Security and pen tests
+| # | Task | Owner | Status |
+|---|------|-------|--------|
+| 18 | Protective headers (no framing, strict content rules, no search indexing) in `app/vercel.json` | C | ✅ |
+| 19 | Source map readable only when signed in (no bulk download with the public key) | C | ✅ |
+| 20 | Supabase Security Advisor (Dashboard → Advisors): fix every warning | V + C | ⬜ (needs 3) |
+| 21 | Pen test, automated: OWASP ZAP baseline scan against the Vercel address (free, passive) | C | ⬜ (needs 2) |
+| 22 | Pen test, by hand: try another user's data through the API, sign-in link reuse/expiry, email spam via sign-in form, rate limits | C | ⬜ (needs 3) |
+| 23 | Header grade check (Mozilla Observatory) — aim for A | C | ⬜ (needs 2) |
+| 24 | GitHub: turn on Dependabot alerts and secret scanning push protection | V | ⬜ |
+
+## Epic 5 — Keep the code from being copied easily
+Honest limit: a browser must download a web page's code to run it, so anyone determined can read it
+(the same is true of every website). What we can do is keep everything valuable off the web and make copying effortful.
+| # | Task | Owner | Status |
+|---|------|-------|--------|
+| 25 | Repository private | V | ✅ |
+| 26 | Only the `app/` folder is published: database files, tests, guide and roadmap never go online | C | ✅ |
+| 27 | Ask search engines and AI crawlers not to index or copy (`robots.txt`, `X-Robots-Tag`) | C | ✅ |
+| 28 | Minify the app on each deploy (one-line build step) so the published code is hard to reuse | C | ⬜ |
+| 29 | Copyright notice + "all rights reserved" licence in the repo and footer | C | ⬜ |
+| 30 | Keep valuable logic server-side as it grows (weekly source check, summaries) | C | ⬜ |
+
+## Epic 6 — After the first testers (from the original plan)
+| # | Task | Owner | Status |
+|---|------|-------|--------|
+| 31 | Email reminders (Supabase scheduled function + free email sender) | C | ⬜ |
+| 32 | Photo log with IDs (HSH-0001) | C | ⬜ |
+| 33 | Renovation log | C | ⬜ |
+| 34 | Weekly official-source check: page date → fingerprint → free model summary → your approval before going live | C | ⬜ |
+| 35 | iPhone / iPad app | C | ⬜ |
