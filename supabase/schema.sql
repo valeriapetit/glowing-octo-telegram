@@ -58,6 +58,10 @@ create table if not exists public.appliances (
 );
 create index if not exists appliances_user_idx on public.appliances(user_id);
 
+-- 4a. Buying quest (alpha 0.07): where you are ('buying' = no keys yet, 'owner') and the steps you ticked.
+alter table public.homes add column if not exists stage text check (stage in ('buying', 'owner'));
+alter table public.homes add column if not exists journey text[] not null default '{}';
+
 -- 4b. Condo owners' meetings (assemblées) and the points each person wants to raise (alpha 0.04).
 create table if not exists public.meetings (
   id          uuid primary key default gen_random_uuid(),

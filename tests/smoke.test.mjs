@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.06/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.07/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.06");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.07");
   assert.deepEqual(errors, []);
 });
 
@@ -184,4 +184,36 @@ test("first sign-in: what was entered in trial mode moves into the account", { s
   assert.equal(await page.locator("#google").count(), 0, "no sign-in card once signed in");
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+test("buying quest: tick steps, peek ahead, beat the 'I got my keys' boss, maintenance unlocks", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  const { page, errors } = await phone();
+  await page.click("[data-stage=buying]");
+  assert.match(await page.textContent("main h2"), /Ta quête vers tes clés/);
+  await page.click("[data-step=preapproval]");
+  assert.equal(await page.getAttribute(".xp", "aria-valuenow"), "1");
+  assert.match(await page.textContent(".pt.next"), /Visiter/, "the next step is highlighted");
+  await page.click("#peek");
+  assert.ok(await page.isVisible("dialog.sheet"));
+  assert.match(await page.textContent("dialog.sheet"), /Pas de presse/);
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("dialog.sheet", { state: "detached" });
+  await page.click("#peek"); await page.click("#peekClose");
+  await page.waitForSelector("dialog.sheet", { state: "detached" });
+  await page.fill("#keysDate", new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10));
+  await page.click("#gotKeys");
+  await page.waitForSelector("dialog.unlock.on");
+  assert.match(await page.textContent("dialog.unlock"), /Bienvenue chez toi/);
+  await page.click("#unlockGo");
+  await page.waitForSelector("dialog", { state: "detached" });
+  assert.match(await page.textContent("main"), /taxe de bienvenue/i, "the notary date already drives a reminder");
+  assert.equal(await page.locator("#peek, [data-stage]").count(), 0, "the quest is done: no question, no fog");
+  assert.deepEqual(errors, []);
+});
+
+test("'Yes, I'm home' goes straight to the regular calendar", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  const { page } = await phone();
+  await page.click("[data-stage=owner]");
+  assert.match(await page.textContent("main"), /Remplir ma maison/);
+  assert.equal(await page.locator("[data-stage]").count(), 0);
 });
