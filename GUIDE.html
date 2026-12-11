@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Sweet Home alpha 0.01 — how it works and how to put it online</title>
+<style>
+:root{--bg:#faf7f2;--card:#fff;--ink:#1f2a2e;--mut:#6a766f;--line:#e6dfd3;--acc:#2f6f5e;--accb:#e3f0ea;--warn:#b4531f;--warnb:#fbeadd}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,sans-serif}
+main{max-width:760px;margin:auto;padding:24px 18px 60px}h1{font:700 30px/1.15 Georgia,serif;margin:0 0 6px}h2{font:700 22px Georgia,serif;margin:36px 0 8px}
+.mut{color:var(--mut)}.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0}
+.w{background:var(--warnb);border-color:var(--warn)}.hi{background:var(--accb);border-color:var(--acc)}
+ol li{margin:8px 0}code{background:var(--accb);padding:1px 6px;border-radius:6px;font-size:15px;overflow-wrap:anywhere}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.shots figure{margin:0}.shots img{width:100%;border:1px solid var(--line);border-radius:14px;max-height:520px;object-fit:cover;object-position:top}
+figcaption{font-size:14px;color:var(--mut);margin-top:4px}svg{width:100%;height:auto}table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-top:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+</style></head><body><main>
+<h1>🏠 Home Sweet Home · alpha 0.01</h1>
+<p class="mut">How the prototype works, what each piece does, and the steps only you can do to put it online at $0.</p>
+
+<h2>The big picture</h2>
+<svg viewBox="0 0 720 330" role="img" aria-label="Diagram: your phone loads the page from Vercel, saves your data in Supabase, and opens official sites from links">
+ <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2f6f5e"/></marker></defs>
+ <rect x="270" y="110" width="180" height="110" rx="16" fill="#e3f0ea" stroke="#2f6f5e" stroke-width="2"/>
+ <text x="360" y="150" text-anchor="middle" font-size="30">📱</text><text x="360" y="182" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2a2e">Your phone</text><text x="360" y="203" text-anchor="middle" font-size="13" fill="#6a766f">runs the app</text>
+ <rect x="10" y="20" width="220" height="100" rx="16" fill="#fff" stroke="#e6dfd3" stroke-width="2"/>
+ <text x="120" y="55" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2a2e">Vercel (free)</text><text x="120" y="78" text-anchor="middle" font-size="13" fill="#6a766f">hands out the page:</text><text x="120" y="97" text-anchor="middle" font-size="13" fill="#6a766f">the shop window</text>
+ <rect x="490" y="20" width="220" height="100" rx="16" fill="#fff" stroke="#e6dfd3" stroke-width="2"/>
+ <text x="600" y="55" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2a2e">Supabase (free)</text><text x="600" y="78" text-anchor="middle" font-size="13" fill="#6a766f">sign-in emails + your dates,</text><text x="600" y="97" text-anchor="middle" font-size="13" fill="#6a766f">each person behind a lock</text>
+ <rect x="250" y="250" width="220" height="70" rx="16" fill="#fff" stroke="#e6dfd3" stroke-width="2"/>
+ <text x="360" y="280" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2a2e">Official sites</text><text x="360" y="302" text-anchor="middle" font-size="13" fill="#6a766f">Québec.ca, Revenu Québec, OPC…</text>
+ <path d="M230 80 C260 90 270 110 290 120" stroke="#2f6f5e" stroke-width="2" fill="none" marker-end="url(#a)"/>
+ <path d="M430 120 C450 105 465 95 488 82" stroke="#2f6f5e" stroke-width="2" fill="none" marker-end="url(#a)"/>
+ <path d="M488 70 C460 80 445 95 440 110" stroke="#2f6f5e" stroke-width="2" fill="none" stroke-dasharray="4 4" marker-end="url(#a)"/>
+ <path d="M360 220 L360 248" stroke="#2f6f5e" stroke-width="2" fill="none" marker-end="url(#a)"/>
+ <text x="380" y="240" font-size="12" fill="#6a766f">tap a source link</text>
+</svg>
+<p>Three simple ideas:</p>
+<ol>
+<li><b>The page is just files</b> (no "build" step). Vercel hands them to any phone that visits.</li>
+<li><b>Supabase holds two kinds of data.</b> Shared, read-only: the list of official sources (address + "last checked" date) and the yearly tax dates. Private: each person's condo, renewals and appliances, behind a lock that only opens for that person.</li>
+<li><b>The app never copies a law.</b> It stores where to find it and when someone last checked, and links there.</li>
+</ol>
+
+<h2>What you'll see</h2>
+<div class="shots">
+ <figure><img src="docs/04-calendar.png" alt="Calendar screen in French"><figcaption>Calendar: "keep an eye on" cards, then 12 months folded by month, then "good to know". Every card ends with its official source and the date it was checked.</figcaption></figure>
+ <figure><img src="docs/02-my-home.png" alt="My home form"><figcaption>My home: city, purchase date, mortgage and insurance renewals. The city decides which tax dates appear (Montreal has its own).</figcaption></figure>
+ <figure><img src="docs/03-appliances.png" alt="Appliances screen"><figcaption>Appliances: for a fridge bought since Oct 5, 2026 the app works out the new Quebec legal warranty on its own.</figcaption></figure>
+ <figure><img src="docs/06-sources-english.png" alt="Sources screen in English"><figcaption>Sources, in English: every official page, its own "updated" date and our "checked" date.</figcaption></figure>
+</div>
+
+<h2>What makes a reminder appear</h2>
+<table><tr><th>Reminder</th><th>Comes from</th><th>Shows up</th></tr>
+<tr><td>City tax bill + 2 instalments</td><td>Your city (Montreal gets its 2026 dates, marked "around")</td><td>10–21 days ahead</td></tr>
+<tr><td>School tax</td><td>Your city</td><td>10–21 days ahead</td></tr>
+<tr><td>Welcome tax bill</td><td>Purchase date + about 1 month</td><td>3 weeks ahead</td></tr>
+<tr><td>First-home tax credit</td><td>"First home" ticked, bought in 2026 or later → April 30 the next year</td><td>2½ months ahead</td></tr>
+<tr><td>Mortgage renewal</td><td>Your date</td><td>4 months ahead</td></tr>
+<tr><td>Insurance renewal</td><td>Your date, rolls forward each year</td><td>45 days ahead</td></tr>
+<tr><td>Warranty ending</td><td>Each appliance</td><td>60 days ahead</td></tr>
+<tr><td>Seasonal check-ups</td><td>Our own advice (labelled "not an official rule")</td><td>2 weeks ahead</td></tr></table>
+<p class="mut">In 0.01 you see reminders when you open the app. Email or phone notifications come later.</p>
+
+<h2>Steps only you can do</h2>
+<div class="c hi"><b>About keys:</b> Supabase gives you two keys. The <b>anon / publishable</b> key is meant to be public: it goes in the page, like a street address. The <b>service_role / secret</b> key is the master key: it never goes in the page, in chat, or on GitHub. 0.01 doesn't need it at all.</div>
+
+<h3>A. Supabase (about 10 minutes)</h3>
+<ol>
+<li>Go to <code>supabase.com/dashboard</code> → <b>New project</b>. Name: <code>home-sweet-home</code>. Region: <b>Canada (Central)</b>. Choose a database password and keep it in your password manager (the app doesn't need it).</li>
+<li>Left menu → <b>SQL Editor</b> → <b>New query</b>. Paste all of <code>supabase/schema.sql</code> → <b>Run</b>. You should see "Success. No rows returned".</li>
+<li>New query again → paste all of <code>supabase/seed.sql</code> → <b>Run</b>. Then <b>Table Editor</b> should show 17 rows in <code>sources</code>.</li>
+<li><b>Project Settings → API Keys</b> (or "API"): copy the <b>Project URL</b> and the <b>anon / publishable</b> key. Send me both, or paste them into <code>app/config.js</code>.</li>
+</ol>
+<h3>B. GitHub (2 minutes)</h3>
+<ol><li>On github.com: <b>New repository</b> → name <code>home-sweet-home</code> → <b>Private</b> → leave it empty (no README) → <b>Create</b>. Tell me the name and I'll upload the code.</li></ol>
+<h3>C. Vercel (3 minutes)</h3>
+<ol>
+<li><code>vercel.com</code> → <b>Add New… → Project</b> → import <code>home-sweet-home</code> from GitHub.</li>
+<li><b>Root Directory</b>: click Edit, choose <code>app</code>. <b>Framework Preset</b>: Other. Leave the build settings empty → <b>Deploy</b>.</li>
+<li>Copy your address, for example <code>home-sweet-home-xxxx.vercel.app</code>.</li>
+</ol>
+<h3>D. Connect the two (1 minute)</h3>
+<ol><li>Supabase → <b>Authentication → URL Configuration</b>. <b>Site URL</b>: your Vercel address. <b>Redirect URLs</b>: add the same address with <code>/**</code> at the end. Save.</li></ol>
+
+<div class="c w"><b>Sign-in emails for friends:</b> as far as I know, Supabase's built-in email sender only delivers to people on your Supabase team and only a few per hour. That's fine for you testing. Before friends join, you'll connect a free email sender (for example Resend's free plan, 3,000 emails a month). That needs a sign-up and a key you paste <i>into Supabase's settings</i>, never into the page. I'll walk you through it when you get there.</div>
+
+<h2>What to test on your phone</h2>
+<ol>
+<li>Open the link in <b>Safari</b> (or Chrome). It opens in French. Tap <b>EN</b> at the top right: everything switches. Tap <b>FR</b> to switch back. Close and reopen: it remembers.</li>
+<li><b>Ma maison</b>: pick Montréal, enter your real dates, tap Enregistrer. Go back to <b>Calendrier</b>. Do the reminders make sense? Is anything missing or wrong?</li>
+<li>Change the city to Laval: the Montreal tax dates should be replaced by "your bill arrives" reminders.</li>
+<li>Tap a source link: it should open the official page. Is the "vérifié le" date visible enough?</li>
+<li><b>Électros</b>: add a fridge bought after Oct 5, 2026. You should see the 6-year legal warranty. Tap Supprimer twice to delete.</li>
+<li>Turn on dark mode on your phone: is it still readable?</li>
+<li>Read the words out loud: does it sound like a kind dad, in good Quebec French?</li>
+<li>Once on Vercel (later): sign in with your email, open the link <b>on the same phone</b>, enter a date, then open the app on your computer with the same email. Your dates should be there.</li>
+</ol>
+<p class="mut">Home Sweet Home · alpha 0.01 · guide written December 11, 2026</p>
+</main></body></html>

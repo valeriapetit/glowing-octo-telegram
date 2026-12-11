@@ -1,0 +1,94 @@
+:root{--bg:#faf7f2;--card:#fff;--ink:#1f2a2e;--mut:#6a766f;--line:#e6dfd3;--acc:#2f6f5e;--accb:#e3f0ea;--warn:#b4531f;--warnb:#fbeadd;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15191a;--card:#1e2426;--ink:#ece8df;--mut:#9aa69f;--line:#2f3a3c;--acc:#6cc2a8;--accb:#1e3530;--warn:#f0a070;--warnb:#3a2a1e;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#15191a;--card:#1e2426;--ink:#ece8df;--mut:#9aa69f;--line:#2f3a3c;--acc:#6cc2a8;--accb:#1e3530;--warn:#f0a070;--warnb:#3a2a1e;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header,nav,main,footer{max-width:720px;margin:auto;padding-left:16px;padding-right:16px}
+header{padding-top:16px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{margin:0;font:700 24px Georgia,serif}
+h2{font:700 21px Georgia,serif;margin:18px 0 4px}
+h3{margin:18px 0 8px;font-size:16px}
+header p{margin:2px 0 0;font-size:14px}
+.mut{color:var(--mut)}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding-top:10px;padding-bottom:6px;position:sticky;top:0;background:var(--bg);z-index:5}
+nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 2px;border-radius:12px;font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer}
+nav button .i{font-size:20px;line-height:1.2}
+nav button.on{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+main{padding-bottom:28px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+.c.hi{border-color:var(--acc);background:var(--accb)}
+.c.w{border-color:var(--warn);background:var(--warnb)}
+.banner{font-size:14px;padding:8px 12px;border-radius:10px;background:var(--warnb);color:var(--warn);margin:8px 0}
+.chip{display:inline-block;font-size:13px;padding:1px 9px;border-radius:99px;background:var(--accb);color:var(--acc);white-space:nowrap}
+.chip.w{background:var(--warnb);color:var(--warn)}
+button.p,button.ghost{font:inherit;border-radius:10px;padding:9px 16px;border:1px solid var(--acc);cursor:pointer}
+button.p{background:var(--acc);color:var(--bg)}
+button.ghost{background:none;color:var(--acc)}
+button.small{padding:4px 10px;font-size:14px}
+button.link{background:none;border:0;color:var(--acc);font:inherit;font-size:14px;padding:4px 0;margin-right:14px;cursor:pointer;text-decoration:underline}
+.fm{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:8px}
+label{display:flex;flex-direction:column;font-size:14px;color:var(--mut);gap:4px}
+label.check{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:16px}
+input,select{font:inherit;font-size:16px;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+input[type=checkbox]{width:20px;height:20px}
+fieldset{border:1px solid var(--line);border-radius:14px;padding:10px 14px 14px;margin:12px 0;background:var(--card)}
+legend{font-weight:600;padding:0 6px}
+.ev{display:flex;gap:10px;align-items:flex-start}
+.ev .ic{font-size:22px;line-height:1.2}
+.ev .bd{flex:1;min-width:0}
+.ev b{display:block}
+.when{font-size:14px;color:var(--mut)}
+.src{font-size:13px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
+.src a{color:var(--acc)}
+.src .ck{color:var(--mut)}
+.src .old{color:var(--warn)}
+details.month{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:8px 0;padding:4px 14px}
+details.month>summary{cursor:pointer;font-weight:600;padding:8px 0;list-style:none;display:flex;justify-content:space-between}
+details.month>summary::-webkit-details-marker{display:none}
+details.month>summary::after{content:"＋";color:var(--acc)}
+details.month[open]>summary::after{content:"－"}
+.row{padding:10px 0;border-top:1px solid var(--line)}
+ul.chk{margin:6px 0 0;padding-left:20px}
+.ok{color:var(--acc);font-weight:600}
+footer{font-size:13px;color:var(--mut);padding-bottom:28px}
+footer .ver{font-weight:600}
+button.link.danger{color:var(--warn);font-weight:600}
+/* ---------- Liquid Glass layer (shared look with Trajet) ----------
+   Frosted, see-through cards over a soft "floor plan" ground, pill-shaped controls,
+   Apple's system font with tight tracking. Turns itself off for people who ask for
+   less transparency or more contrast in their phone settings. */
+:root{--glass:blur(26px) saturate(185%);--card:rgba(255,255,255,.6);--line:rgba(31,42,46,.12);--rim:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.2);--shadow:0 10px 30px rgba(31,42,46,.08);--gl:rgba(47,111,94,.10);--glow1:#f2b25c;--glow2:#2f6f5e}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--card:rgba(30,36,38,.6);--line:rgba(255,255,255,.13);--rim:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.04);--shadow:0 14px 34px rgba(0,0,0,.4);--gl:rgba(255,255,255,.06);--glow1:#f2b25c;--glow2:#6cc2a8}}
+:root[data-theme=dark]{--card:rgba(30,36,38,.6);--line:rgba(255,255,255,.13);--rim:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.04);--shadow:0 14px 34px rgba(0,0,0,.4);--gl:rgba(255,255,255,.06);--glow2:#6cc2a8}
+:root[data-theme=light]{--card:rgba(255,255,255,.6);--line:rgba(31,42,46,.12)}
+body{font-family:-apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.ground{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+h1,h2{font-family:-apple-system,"SF Pro Display",system-ui,sans-serif;letter-spacing:-.025em}
+h1{font-size:clamp(19px,5.6vw,26px);display:flex;align-items:center;gap:8px;white-space:nowrap}
+h2{font-size:24px}
+.alpha{font:600 11px system-ui,sans-serif;text-transform:lowercase;background:var(--card);color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:3px 8px;letter-spacing:.02em}
+.c,fieldset,details.month,nav button,button.ghost,.install{-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);box-shadow:var(--rim),var(--shadow)}
+.c,fieldset,details.month{border-radius:24px;padding-left:16px;padding-right:16px}
+.c.hi{background:color-mix(in srgb,var(--accb) 78%,transparent)}
+.c.w{background:color-mix(in srgb,var(--warnb) 80%,transparent)}
+nav{background:transparent;-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass)}
+nav button{border-radius:18px;background:var(--card);min-height:52px}
+button.p,button.ghost{border-radius:999px;min-height:44px;padding:0 20px;font-weight:600;letter-spacing:-.01em;transition:transform .1s ease-out}
+button.p:active,button.ghost:active,nav button:active{transform:scale(.97)}
+button.ghost{background:var(--card);border-color:var(--line)}
+button.small{min-height:36px;padding:0 14px}
+input,select{border-radius:14px;background:color-mix(in srgb,var(--bg) 70%,transparent);min-height:44px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.banner{border-radius:16px}
+/* "Add to your home screen" */
+.install{margin:14px 0;border:1px solid var(--line);border-radius:24px;background:var(--card);padding:4px 16px;color:var(--ink);font-size:15px}
+.install>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;list-style:none}
+.install>summary::-webkit-details-marker{display:none}
+.install h4{margin:12px 0 4px;font-size:15px}
+.install ol{margin:0 0 8px;padding-left:22px}.install li{margin:3px 0}
+.install .mut{font-size:13px}
+@media (display-mode:standalone){.install{display:none}}
+@media (prefers-reduced-transparency:reduce){:root{--card:var(--bg)}.c,fieldset,details.month,nav,nav button,button.ghost,.install{-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-contrast:more){:root{--line:rgba(127,127,127,.6)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
