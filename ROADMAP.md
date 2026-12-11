@@ -10,10 +10,10 @@ Owner: **V** = Valeria (needs your sign-in), **C** = Claude.  Status: ✅ done �
 | # | Task | Owner | Status |
 |---|------|-------|--------|
 | 1 | Push first version to GitHub (private repo) | C | ✅ |
-| 2 | Vercel: import repo, Root Directory `app`, Framework "Other", Deploy | V | ⏳ |
+| 2 | Put it online: GitHub Pages at https://valeriapetit.github.io/glowing-octo-telegram/ (branch `gh-pages`, updated with `scripts/publish-pages.sh`). Vercel stays an option | C | ✅ |
 | 3 | Supabase: new project (Canada), run `schema.sql` then `seed.sql` | V | ⏳ |
 | 4 | Put Supabase URL + public key in `app/config.js`, push | C | ⏳ (needs 3) |
-| 5 | Supabase → Authentication → URL Configuration: Site URL + Redirect URLs = Vercel address | V | ⏳ (needs 2) |
+| 5 | Supabase → Authentication → URL Configuration: Site URL + Redirect URLs = the live address | V | ⏳ (needs 3) |
 | 6 | Sign in on your own phone, enter real dates, check from a second device | V | ⏳ |
 
 ## Epic 2 — Invite the first testers (friends)
@@ -52,7 +52,7 @@ Honest limit: a browser must download a web page's code to run it, so anyone det
 (the same is true of every website). What we can do is keep everything valuable off the web and make copying effortful.
 | # | Task | Owner | Status |
 |---|------|-------|--------|
-| 25 | Repository private | V | ✅ |
+| 25 | Repository made public on Dec 11, 2026 for GitHub Pages: code, tests, database setup and roadmap are now readable by anyone. Consider moving back to private + Vercel before strangers use it | V | ⚠️ |
 | 26 | Only the `app/` folder is published: database files, tests, guide and roadmap never go online | C | ✅ |
 | 27 | Ask search engines and AI crawlers not to index or copy (`robots.txt`, `X-Robots-Tag`) | C | ✅ |
 | 28 | Minify the app on each deploy (one-line build step) so the published code is hard to reuse | C | ⬜ |
