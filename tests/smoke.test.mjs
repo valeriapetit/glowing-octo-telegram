@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.18/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.19/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.18");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.19");
   assert.deepEqual(errors, []);
 });
 
@@ -254,7 +254,7 @@ test("the peek follows the finger: a pause snaps it back, a flick closes it; the
 test("mortgage guide: three ways in, broker vs. MCAP, lender pages as sources, no rates", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
   const { page, errors } = await phone();
   await page.click("[data-stage=buying]");
-  await page.click("#mortGuide");
+  await page.click(".qplus summary"); await page.click("#mortGuide");
   const txt = await page.textContent("dialog.sheet");
   for (const want of [/banques et les caisses/, /courtiers hypothécaires/, /passent par les courtiers/, /Courtier ou MCAP/, /Desjardins/, /First National/])
     assert.match(txt, want);
@@ -336,7 +336,7 @@ test("your team: the quest offers to add the pro you meet; they live in the inve
   const { page, errors } = await phone();
   await page.click("[data-stage=buying]");
   await page.click("#nextStep"); // pre-approval done; next: visits, where you meet the realtor
-  await page.click("[data-team-role=realtor]");
+  await page.click(".qplus summary"); await page.click("[data-team-role=realtor]");
   assert.equal(await page.getAttribute("[data-inv=team]", "aria-selected"), "true", "lands on the team, in the inventory tab");
   assert.match(await page.textContent("#tfiche"), /OACIQ/, "each character says what this pro does");
   await page.fill("#t_name", "Marc Tremblay"); await page.fill("#t_phone", "514 555-0199");
@@ -386,7 +386,7 @@ test("save a copy: download a backup, restore it (after asking), print a clean s
 test("add to calendar: a date card, every upcoming date, and a quest appointment with a time", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
   const { page, errors } = await phone();
   await page.click("[data-stage=buying]");
-  await page.click("#qCal");
+  await page.click(".qplus summary"); await page.click("#qCal");
   await page.fill("#qc_date", "2027-04-10"); await page.fill("#qc_time", "18:30");
   const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#qcGo")]);
   assert.match(dl.suggestedFilename(), /\.ics$/);
@@ -400,5 +400,20 @@ test("add to calendar: a date card, every upcoming date, and a quest appointment
   const [all] = await Promise.all([page.waitForEvent("download"), page.click("#icsAll")]);
   const n = ((await (await import("node:fs/promises")).readFile(await all.path(), "utf8")).match(/BEGIN:VEVENT/g) || []).length;
   assert.ok(n >= 10, `all upcoming dates in one file (${n})`);
+  assert.deepEqual(errors, []);
+});
+
+test("trial mode: after a few entries, one quiet 'keep a copy?' line, gone once used or closed; the glossary lives in Sources", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  const { page, errors } = await phone();
+  await page.click("[data-stage=owner]");
+  assert.equal(await page.locator(".nudge").count(), 0, "not on a first visit");
+  await page.evaluate(() => { localStorage.setItem("hsh.appl", JSON.stringify([{ id: "1", kind: "fridge" }, { id: "2", kind: "stove" }, { id: "3", kind: "washer" }])); });
+  await page.reload(); await page.waitForSelector(".nudge");
+  await page.click("#nudgeX");
+  assert.equal(await page.locator(".nudge").count(), 0);
+  await page.reload(); await page.waitForSelector("main h2");
+  assert.equal(await page.locator(".nudge").count(), 0, "closed for good");
+  await page.click("[data-go=src]"); await page.click("#lex summary");
+  assert.match(await page.textContent("#lex"), /Rencontre[\s\S]*Conseil d'administration[\s\S]*Fonds de prévoyance/);
   assert.deepEqual(errors, []);
 });
