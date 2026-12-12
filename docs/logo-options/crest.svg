@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>Home Sweet Home: crest</title>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f8c76"/><stop offset="1" stop-color="#1d4a3e"/></linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<path d="M256 76L404 126V250C404 340 340 404 256 440C172 404 108 340 108 250V126Z" fill="none" stroke="#fff" stroke-width="26" stroke-linejoin="round"/>
+<path d="M170 262L256 190L342 262M192 246V346H320V246" fill="none" stroke="#fff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="256" cy="292" r="26" fill="#f2b25c"/><path d="M256 306V336" stroke="#f2b25c" stroke-width="16" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>Home Sweet Home: quest pin</title>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f8c76"/><stop offset="1" stop-color="#1d4a3e"/></linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<path d="M96 420h28M156 420h28M330 420h28M390 420h28" stroke="#fff" stroke-opacity=".55" stroke-width="18" stroke-linecap="round"/>
+<path d="M226 408a30 12 0 1 0 60 0a30 12 0 1 0 -60 0" fill="#000" fill-opacity=".18"/>
+<path d="M326 418C326 418 196 300 196 206A130 130 0 0 1 456 206C456 300 326 418 326 418Z" fill="#fff" transform="translate(-70 -20)"/>
+<path d="M196 196L256 146L316 196M212 184V256H300V184" fill="none" stroke="#2f6f5e" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="256" cy="214" r="17" fill="#f2b25c"/>
+</svg>
