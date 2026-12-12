@@ -11,7 +11,7 @@ import { downloadIcs } from "./ics.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.17";
+const VERSION = "alpha 0.18";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -549,7 +549,7 @@ document.addEventListener("click", async ev => {
     const date = $("#qc_date").value, time = $("#qc_time").value, s = el.dataset.qstep;
     if (!date) { $("#qc_date").focus(); return; }
     const pro = S.team.find(a => a.role === MEET_AT[s]);
-    downloadIcs([{ title: t("step_" + s) + (pro ? ` · ${pro.name}` : ""), date: parse(date), time, minutes: s === "notary" ? 120 : 90,
+    downloadIcs([{ title: t("encounter") + t("step_" + s) + (pro ? ` · ${pro.name}` : ""), date: parse(date), time, minutes: s === "notary" ? 120 : 90,
       description: [pro?.phone, pro?.email, "— Home Sweet Home"].filter(Boolean).join("\n") }], icsName(t("step_" + s)));
     el.textContent = "✓ " + t("ics_done");
     return;
