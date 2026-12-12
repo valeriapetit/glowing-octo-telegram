@@ -484,3 +484,20 @@ details.lex dl{margin:0}details.lex dt{font-weight:650;margin-top:10px}details.l
 /* ---------- 0.20 small phones: tab labels and team card never spill ---------- */
 nav button{min-width:0}
 @media (max-width:360px){nav{padding:4px}nav button{font-size:10px;letter-spacing:-.2px}nav button .i{font-size:20px}}
+/* ---------- 0.21 map labels that read at a glance on every phone (KAN-35) ---------- */
+/* Plain text on a solid capsule over the drawing: no outline tricks, no broken letters, no sketch behind the words. */
+.mlabels{position:absolute;inset:0;pointer-events:none}
+.ml{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;padding:2px 8px 3px;border-radius:999px;
+  font:650 13px/1.15 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;letter-spacing:-.1px;
+  color:var(--ink);background:var(--card);box-shadow:0 0 0 .5px var(--line)}
+.ml.todo{color:color-mix(in srgb,var(--ink) 82%,var(--card))}
+.ml.done{color:var(--ink)}
+.ml.next{color:var(--card);background:var(--acc);box-shadow:none;font-weight:750;font-size:14px}
+.ml.boss{color:var(--warn);font-weight:750;font-size:13.5px;box-shadow:inset 0 0 0 1.5px var(--warn)}
+.ml.boss.next{color:var(--card);background:var(--warn)}
+.ml.fogt{color:color-mix(in srgb,var(--ink) 75%,var(--card));font-weight:600;font-size:12.5px}
+/* the locked land: a soft mist, not a black blob */
+.map .fogz path{fill:color-mix(in srgb,var(--ink) 6%,var(--card));stroke:color-mix(in srgb,var(--ink) 22%,var(--card))}
+.map .fogp{opacity:.22}
+/* sketches stay in the background */
+.map .bossb path{stroke:color-mix(in srgb,var(--ink) 70%,var(--card))}
