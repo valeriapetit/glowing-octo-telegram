@@ -433,6 +433,7 @@ test("crash reports: off by default; when on, one calm line, nothing sent before
   await page.click("[data-go=home]"); await page.click("[data-go=cal]");
   await boom(page); await page.waitForSelector(".crash");
   assert.match(await page.textContent(".crash"), /rapport/);
+  assert.match(await page.textContent(".crash small"), /courriels et les numéros sont retirés/, "says, in plain words, what is removed");
   assert.equal(sent.length, 0, "nothing leaves the phone before the tap");
   await page.click(".crash [data-c=send]"); await page.waitForSelector(".crash >> text=Merci");
   assert.equal(sent.length, 1);

@@ -51,7 +51,7 @@ export function report(err) {
   shown = true;
   const t = ctx.t, bar = document.createElement("div");
   bar.className = "crash"; bar.setAttribute("role", "status");
-  bar.innerHTML = `<span>${t("crash_line")}</span> <button class="link" type="button" data-c="send">${t("crash_send")}</button><button class="link nx" type="button" data-c="x" aria-label="${t("close")}">✕</button>`;
+  bar.innerHTML = `<span>${t("crash_line")}<small>${t("crash_note")}</small></span> <button class="link" type="button" data-c="send">${t("crash_send")}</button><button class="link nx" type="button" data-c="x" aria-label="${t("close")}">✕</button>`;
   bar.addEventListener("click", async ev => {
     const b = ev.target.closest("[data-c]"); if (!b) return;
     if (b.dataset.c === "x") { bar.remove(); return; }

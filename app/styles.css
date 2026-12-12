@@ -488,4 +488,4 @@ nav button{min-width:0}
 .crash{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));width:min(440px,calc(100% - 24px));z-index:30;
   display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:16px;background:var(--card);color:var(--ink);font-size:14px;line-height:1.35;
   -webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);box-shadow:var(--rim),var(--shadow)}
-.crash span{flex:1}.crash .link{font-weight:650;white-space:nowrap}
+.crash span{flex:1}.crash small{display:block;margin-top:2px;font-size:12.5px;color:var(--mut)}.crash .link{font-weight:650;white-space:nowrap}
