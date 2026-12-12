@@ -8,7 +8,7 @@ import { icon, coverage, leftText, pickDefault } from "./inventory.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.11";
+const VERSION = "alpha 0.12";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -146,7 +146,7 @@ async function deleteRow(table, key, id) {
 }
 
 // ---------- state ----------
-let tab = "cal", S = { home: null, appl: [], sources: [], yearly: [], meet: [], pts: [] }, editing = null, editMeet = null, ideasOpen = false, selAppl = null;
+let tab = "cal", S = { home: null, appl: [], sources: [], yearly: [], meet: [], pts: [] }, editing = null, editMeet = null, ideasOpen = false, selAppl = null, flash = "";
 const srcById = id => S.sources.find(s => s.id === id);
 
 function legalWarranty(a) {
@@ -252,9 +252,11 @@ function viewHome() {
       <p><button class="link mglink" id="mortGuide" type="button">🏦 ${t("mg_title")}${t("qmark")}</button></p></fieldset>
     <fieldset><legend>🛡️ ${t("insurance")}</legend><div class="fm">${inp("insurance_company", t("insurer"))}${inp("insurance_renewal", t("insurance_renewal"), "date")}</div>
       <div class="src">${sourceLine(["condo-insurance"])}</div></fieldset>
-    <p><button class="p" id="saveHome">${t("save")}</button> <span id="msg" class="ok"></span></p>
+    <p><button class="p" id="saveHome">${t("save")}</button> <span id="msg" class="ok" role="status">${esc(flash)}</span></p>
+    ${S.home && S.home.stage !== "buying" ? `<p class="mut small"><button class="link" data-stage="buying" data-tab="cal" type="button">🗺️ ${t("back_to_quest")}</button></p>` : ""}
     <details class="install"><summary>🗑️ ${t("wipe_title")}</summary><p>${t(local() ? "wipe_text_demo" : "wipe_text")}</p>
-      <p><button class="ghost" id="wipe">${t("wipe_btn")}</button></p></details>`;
+      <p><button class="ghost" id="wipe">${t("wipe_btn")}</button></p>
+      ${local() ? "" : `<p class="mut small">${t("close_acct_text")}</p><p><button class="ghost" id="closeAcct">${t("close_acct_btn")}</button></p>`}</details>`;
 }
 
 function viewAppl() {
@@ -402,12 +404,13 @@ function draw() {
 document.addEventListener("click", async ev => {
   const el = ev.target.closest("button");
   if (!el) return;
+  if (el.id !== "closeAcct") flash = ""; // a message stays until the next tap
   if (el.closest("#tip") || el.id === "thanksX") { if (await tipClick(el, t, chrome)) chrome(); return; }
   if (el.id === "lang") { lang = lang === "fr" ? "en" : "fr"; mem.set("lang", lang); draw(); return; }
   if (el.dataset.go) { tab = el.dataset.go; editing = null; editMeet = null; ideasOpen = false; draw(); scrollTo(0, 0); return; }
   if (el.id === "google") { await signInWithGoogle(el); return; }
   // buying quest (HSH-61)
-  if (el.dataset.stage) { await guard(async () => { S.home = await store.saveHome({ ...(S.home || { first_home: true }), stage: el.dataset.stage }); draw(); scrollTo(0, 0); }); return; }
+  if (el.dataset.stage) { await guard(async () => { S.home = await store.saveHome({ ...(S.home || { first_home: true }), stage: el.dataset.stage }); if (el.dataset.tab) tab = el.dataset.tab; draw(); scrollTo(0, 0); }); return; }
   if (el.dataset.step) {
     const j = new Set(S.home?.journey || []), s = el.dataset.step;
     const adding = !j.has(s), fromCard = el.id === "nextStep";
@@ -479,6 +482,18 @@ document.addEventListener("click", async ev => {
     return;
   }
   if (el.dataset.punraise) { await guard(async () => { await store.savePoint({ id: el.dataset.punraise, raised: false, meeting_id: null }); await reload(); }); return; }
+  if (el.id === "closeAcct") { // HSH-21: tap once, "Sure?"; tap again: data, then the account itself
+    if (!el.dataset.armed) { el.dataset.armed = "1"; el.textContent = t("close_acct_sure"); el.classList.add("danger"); return; }
+    await guard(async () => {
+      await store.wipe();
+      const { error } = await sb.rpc("delete_my_account");
+      S.home = null; S.appl = []; S.meet = []; S.pts = [];
+      if (error) { flash = t("close_acct_later"); draw(); return; }
+      flash = t("close_acct_done"); await sb.auth.signOut(); // signing out redraws the app in trial mode
+      if (user) { user = null; await start(); }
+    });
+    return;
+  }
   if (el.dataset.mdel || el.dataset.pdel || el.id === "wipe") { // tap once: "Sure?" — tap again: delete
     if (!el.dataset.armed) { el.dataset.armed = "1"; el.textContent = t(el.id === "wipe" ? "wipe_sure" : "sure_delete"); el.classList.add("danger"); return; }
     if (el.id === "wipe") {
