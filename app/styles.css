@@ -484,3 +484,8 @@ details.lex dl{margin:0}details.lex dt{font-weight:650;margin-top:10px}details.l
 /* ---------- 0.20 small phones: tab labels and team card never spill ---------- */
 nav button{min-width:0}
 @media (max-width:360px){nav{padding:4px}nav button{font-size:10px;letter-spacing:-.2px}nav button .i{font-size:20px}}
+/* ---------- crash report line (HSH-73): calm, above the tab bar, one tap ---------- */
+.crash{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));width:min(440px,calc(100% - 24px));z-index:30;
+  display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:16px;background:var(--card);color:var(--ink);font-size:14px;line-height:1.35;
+  -webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);box-shadow:var(--rim),var(--shadow)}
+.crash span{flex:1}.crash .link{font-weight:650;white-space:nowrap}

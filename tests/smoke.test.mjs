@@ -420,3 +420,28 @@ test("trial mode: after a few entries, one quiet 'keep a copy?' line, gone once 
   assert.match(await page.textContent("#lex"), /Rencontre[\s\S]*Conseil d'administration[\s\S]*Fonds de prévoyance/);
   assert.deepEqual(errors, []);
 });
+
+test("crash reports: off by default; when on, one calm line, nothing sent before the tap, nothing personal, once a day", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  const boom = p => p.evaluate(() => setTimeout(() => { throw new Error("boom for marie@exemple.ca 514 555 0199"); }));
+  { const { page } = await phone(); await page.waitForSelector("main h2"); await boom(page); await page.waitForTimeout(300);
+    assert.equal(await page.locator(".crash").count(), 0, "switched off: no line at all"); }
+  const ctx = await browser.newContext({ ...devices["iPhone 13"] });
+  const page = await ctx.newPage(); const sent = [];
+  await page.route("**/config.js", async r => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace("CRASH_REPORTS: false", "CRASH_REPORTS: true") }); });
+  await page.route("**/functions/v1/crash-report", r => { sent.push(r.request().postDataJSON()); r.fulfill({ status: 200, body: "{}" }); });
+  await page.goto(URL_); await page.waitForSelector("main h2");
+  await page.click("[data-go=home]"); await page.click("[data-go=cal]");
+  await boom(page); await page.waitForSelector(".crash");
+  assert.match(await page.textContent(".crash"), /rapport/);
+  assert.equal(sent.length, 0, "nothing leaves the phone before the tap");
+  await page.click(".crash [data-c=send]"); await page.waitForSelector(".crash >> text=Merci");
+  assert.equal(sent.length, 1);
+  const r = sent[0], all = JSON.stringify(r);
+  assert.equal(r.app, "hsh"); assert.match(r.version, /alpha/); assert.equal(r.screen, "cal");
+  assert.deepEqual(r.crumbs.slice(-2), ["go=home", "go=cal"], "the last taps, by name");
+  assert.ok(!/marie|exemple|555/.test(all), "no email, no phone number: " + all);
+  assert.match(r.message, /boom for \[email\] \[n\]/);
+  await page.reload(); await page.waitForSelector("main h2"); await boom(page); await page.waitForTimeout(400);
+  assert.equal(await page.locator(".crash").count(), 0, "the same bug isn't asked about twice in a day");
+  await ctx.close();
+});

@@ -8,4 +8,6 @@
 export const CONFIG = {
   SUPABASE_URL: "https://onvxsclqhqwmgiyrbdwb.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_DEn7QVJjH9vLYPkuQ4VOlw_CtywW2nA", // publishable key: public by design
+  // Crash reports (HSH-73): turn on once the crash-report relay is deployed (see docs/crash-reports.md).
+  CRASH_REPORTS: false,
 };

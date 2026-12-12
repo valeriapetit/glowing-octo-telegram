@@ -2,6 +2,7 @@
 // One small page: sign in by emailed link, save your condo's key dates, see a calendar
 // of what's coming, each Quebec rule linked to its official source with a "checked" date.
 import { CONFIG } from "./config.js";
+import { installCrash, report } from "./crash.js";
 import { tipBlock, tipClick, tipInput, watchThanks } from "./tipjar.js";
 import { STEPS, keysQuestion, viewJourney, openPeek, playUnlock, afterJourney, celebrate, openMortgageGuide } from "./journey.js";
 import { icon, coverage, leftText, pickDefault } from "./inventory.js";
@@ -705,7 +706,7 @@ document.addEventListener("submit", async ev => {
 });
 async function guard(fn) {
   try { await fn(); } catch (e) {
-    console.error(e);
+    console.error(e); report(e);
     $("#v").insertAdjacentHTML("afterbegin", `<div class="c w">${t("load_error")}</div>`); scrollTo(0, 0);
   }
 }
@@ -716,7 +717,10 @@ async function start() {
     const load = async () => { [S.sources, S.yearly, S.home, S.appl, S.meet, S.pts, S.team] = await Promise.all([store.sources(), store.yearly(), store.home(), store.appliances(), store.meetings(), store.points(), store.team()]); };
     await load();
     if (user && await moveLocalData()) await load();
-  } catch (e) { console.error(e); $("#v").innerHTML = `<div class="c w">${t("load_error")}</div>`; chrome(); return; }
+  } catch (e) { console.error(e); report(e); $("#v").innerHTML = `<div class="c w">${t("load_error")}</div>`; chrome(); return; }
   draw();
 }
-initBackend().then(start).catch(e => { console.error(e); $("#v").innerHTML = `<div class="c w">${t("load_error")}</div>`; });
+// Crash reports (HSH-73): only when switched on in config.js, and only through our relay.
+if (CONFIG.CRASH_REPORTS && HAS_BACKEND) installCrash({ app: "hsh", version: VERSION, url: CONFIG.SUPABASE_URL + "/functions/v1/crash-report", key: CONFIG.SUPABASE_ANON_KEY, t,
+  screen: () => tab + (S.home?.stage === "buying" ? "/quest" : "") + (tab === "appl" ? "/" + invView : "") });
+initBackend().then(start).catch(e => { console.error(e); report(e); $("#v").innerHTML = `<div class="c w">${t("load_error")}</div>`; });
