@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.20/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.21/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.20");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.21");
   assert.deepEqual(errors, []);
 });
 
@@ -419,4 +419,21 @@ test("trial mode: after a few entries, one quiet 'keep a copy?' line, gone once 
   await page.click("[data-go=src]"); await page.click("#lex summary");
   assert.match(await page.textContent("#lex"), /Rencontre[\s\S]*Conseil d'administration[\s\S]*Fonds de prévoyance/);
   assert.deepEqual(errors, []);
+});
+
+test("map labels (KAN-35): plain text on capsules, all inside the map, none on top of another", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  for (const name of ["iPhone SE", "iPhone 13"]) {
+    const { page, errors, ctx } = await phone(name);
+    await page.click("[data-stage=buying]"); await page.waitForSelector(".mlabels .ml");
+    const r = await page.evaluate(() => {
+      const m = document.querySelector(".qmap").getBoundingClientRect();
+      const b = [...document.querySelectorAll(".mlabels .ml")].map(e => e.getBoundingClientRect());
+      const hit = (a, c) => a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom;
+      return { n: b.length, inside: b.every(x => x.left >= m.left - 1 && x.right <= m.right + 1 && x.top >= m.top && x.bottom <= m.bottom),
+        overlap: b.some((x, i) => b.some((y, j) => j > i && hit(x, y))), svgText: document.querySelectorAll(".map text.lbl").length };
+    });
+    assert.equal(r.n, 8, "six steps, the Door, the fog"); assert.ok(r.inside, name + ": every label inside the map");
+    assert.ok(!r.overlap, name + ": no label on top of another"); assert.equal(r.svgText, 0, "no outlined SVG labels left");
+    assert.deepEqual(errors, []); await ctx.close();
+  }
 });

@@ -30,7 +30,7 @@ const Y = y => Math.round(10 + (y - 10) * 0.82), H = 256, TOP = 42; // TOP: a cl
 const PTS = [[48, 262], [150, 268], [262, 242], [238, 178], [128, 170], [62, 118], [176, 84], [272, 46]].map(([x, y]) => [x, Y(y)]);
 const up = y0 => `transform="translate(0 ${Y(y0) - y0})"`; // move a sketch drawn at y0 to its squeezed spot
 // Where Clé stands: just above the zone; at the Door, beside it so the building stays visible.
-const TOK = PTS.map(([x, y], i) => i === 6 ? [x - 34, y - 8] : i === 2 ? [x + 27, y - 4] : [x, y - 24]);
+const TOK = PTS.map(([x, y], i) => i === 6 ? [x - 34, y - 8] : i === 2 ? [x + 27, y - 4] : [x, y - 31]);
 let shownAt = null, listOpen = false, drawnOnce = false, plusOpen = false; // where Clé stood the last time the map was drawn, so it can walk to the new spot
 
 // A smooth path through the points (Catmull-Rom turned into curves), one piece per segment.
@@ -44,21 +44,24 @@ const CHECK = `<path d="M-5 0l3.5 3.5L5-4" class="ck"/>`;
 // Little landmarks, one per zone (same line weight as Clé).
 const MARKS = `<g class="mk">
   <g ${up(250)}><path pathLength="1" d="M6 250q18-24 36 0q14-16 28 0"/></g>
-  <g ${up(256)}><path pathLength="1" d="M184 262l8-18 8 18zM198 258l7-15 7 15zM176 254l6-13 6 13M192 262v5M205 258v5"/></g>
+  <g transform="translate(118 -16)"><path pathLength="1" d="M184 262l8-18 8 18zM198 258l7-15 7 15zM176 254l6-13 6 13M192 262v5M205 258v5"/></g>
   <g ${up(252)}><path pathLength="1" d="M238 252q24-18 48 0M241 249v7M283 249v7"/><path pathLength="1" d="M236 266q6-4 12 0t12 0t12 0t12 0" class="water"/></g>
   <g ${up(180)}><path pathLength="1" d="M276 186v-11a13 13 0 0 1 26 0v11"/></g>
-  <g ${up(150)}><path pathLength="1" d="M152 158v-22h22v22M152 136v-5h5v5h6v-5h5v5h6v-5"/></g>
-  <g ${up(110)}><path pathLength="1" d="M16 106l18-12 18 12zM20 106v14M30 106v14M40 106v14M48 106v14M14 121h40"/></g>
+  <g transform="translate(-8 ${Y(110) - 110})"><path pathLength="1" d="M16 106l18-12 18 12zM20 106v14M30 106v14M40 106v14M48 106v14M14 121h40"/></g>
 </g>`;
 const BOSS = `<g class="bossb" transform="translate(16 ${Y(72) - 72})"><path pathLength="1" d="M140 72V34l20-12 20 12v38"/><path pathLength="1" d="M148 42h6M166 42h6M148 54h6M166 54h6"/><path pathLength="1" d="M160 22v-8l9 4-9 4"/></g>`;
 const FOG = `<g class="fogz" ${up(46)}><path d="M214 70q-10-16 8-22q2-18 22-14q10-16 30-6q20-8 28 10q22 2 18 22q10 14-8 22H222q-16 0-8-12z"/></g>`;
 
+// KAN-35: labels are plain page text on a small solid capsule, laid over the drawing.
+// SVG text with an outline drew broken letters on some iPhones; this reads the same everywhere.
+const lab = (cls, x, y, txt) => `<span class="ml ${cls}" style="left:${(x / 340 * 100).toFixed(2)}%;top:${((y + TOP) / (H + TOP) * 100).toFixed(2)}%">${txt}</span>`;
+
 function mapSvg(t, n) {
-  const ready = n === STEPS.length;
+  const ready = n === STEPS.length, labels = [];
   const nodes = STEPS.map((s, i) => {
     const [x, y] = PTS[i], st = i < n ? "done" : i === n ? "next" : "todo";
-    return `<g class="nd ${st}" transform="translate(${x} ${y})"><circle r="13"/>${st === "done" ? CHECK : `<text class="num" y="4.5">${i + 1}</text>`}</g>
-      <text class="lbl ${st}" x="${Math.max(36, Math.min(304, x))}" y="${y + 28}">${t("mz_" + s)}</text>`; // HSH-74: short, bigger labels; the full zone name is on the card
+    labels.push(lab(st, Math.max(40, Math.min(300, x)), Math.min(y + 27, H - 14), t("mz_" + s))); // HSH-74: short labels; the full zone name is on the card
+    return `<g class="nd ${st}" transform="translate(${x} ${y})"><circle r="13"/>${st === "done" ? CHECK : `<text class="num" y="4.5">${i + 1}</text>`}</g>`;
   }).join("");
   // HSH-67: the finished road draws itself: all of it the first time the map opens, then only the new stretch, in step with Clé.
   const fresh = i => shownAt !== null && i >= shownAt && i < n;
@@ -70,14 +73,12 @@ function mapSvg(t, n) {
       <pattern id="mf" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V10" class="fogl2"/></pattern></defs>
     <rect y="-${TOP}" width="340" height="${H + TOP}" fill="url(#mg)"/>${MARKS}${segs}${BOSS}
     <g class="nd boss ${ready ? "next" : "todo"}" transform="translate(${bx} ${by})"><circle r="14"/><path d="M0-5a3 3 0 1 1 0.01 0M0-2v6" class="kh"/></g>
-    <text class="lbl boss" x="${bx}" y="${by + 32}">${t("mz_boss")}</text>
     ${FOG}<rect x="208" y="${Y(16)}" width="128" height="68" rx="28" fill="url(#mf)" class="fogp"/>
     <g class="lockz" transform="translate(${fx} ${fy + 2})"><rect x="-8" y="-2" width="16" height="12" rx="3"/><path d="M-5-2v-4a5 5 0 0 1 10 0v4"/></g>
-    <text class="lbl fogt" x="${fx}" y="${fy + 36}">${t("mz_fog")}</text>
     ${nodes}
     <g class="token" data-at="${n}" style="transform:translate(${TOK[shownAt ?? n][0]}px,${TOK[shownAt ?? n][1]}px)">
       <path d="M0 11v8" class="stem"/><circle r="11" class="head"/><circle cx="-4" cy="-1" r="2.2" class="eye"/><circle cx="4" cy="-1" r="2.2" class="eye"/><path d="M-4 4q4 3 8 0" class="eye"/></g>
-  </svg>`;
+  </svg><div class="mlabels" aria-hidden="true">${labels.join("")}${lab("boss" + (ready ? " next" : ""), bx, by + 31, t("mz_boss"))}${lab("fogt", fx - 4, fy + 32, t("mz_fog"))}</div>`;
 }
 
 export function viewJourney({ t, esc, home, team = [] }) {
