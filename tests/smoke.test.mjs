@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.10/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.11/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.10");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.11");
   assert.deepEqual(errors, []);
 });
 
@@ -259,5 +259,25 @@ test("mortgage guide: three ways in, broker vs. MCAP, lender pages as sources, n
   assert.equal(await page.locator(".questc #mortGuide").count(), 0, "only on the money steps");
   await page.click("[data-go=home]");
   assert.equal(await page.locator("fieldset #mortGuide").count(), 1, "also next to the mortgage in My home");
+  assert.deepEqual(errors, []);
+});
+
+test("inventory: appliances are slots with a protection bar; the item card keeps the facts", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  const { page, errors } = await phone();
+  await page.click("[data-go=appl]");
+  assert.match(await page.textContent("main h2"), /inventaire/i);
+  const iso = d => { const x = new Date(Date.now() + d * 864e5); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+  await page.click("#addSlot");
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "a_kind", "the + slot goes straight to the form");
+  await page.selectOption("#a_kind", "fridge"); await page.fill("#a_bought", "2026-11-01"); await page.click("#saveAppl");
+  await page.selectOption("#a_kind", "dishwasher"); await page.fill("#a_name", "Bosch 300"); await page.fill("#a_warranty_end", iso(40)); await page.click("#saveAppl");
+  assert.equal(await page.locator(".inv .slot[data-sel]").count(), 2);
+  assert.equal(await page.locator(".inv .slot.soon").count(), 1, "the one ending soon glows");
+  assert.match(await page.textContent(".slot.soon"), /Bosch 300[\s\S]*encore 40 jours/);
+  assert.match(await page.textContent("#fiche"), /Bosch 300/, "the new item is shown in the card");
+  await page.click(".slot:not(.soon)[data-sel]");
+  const card = await page.textContent("#fiche");
+  assert.match(card, /Réfrigérateur/); assert.match(card, /1er novembre 2026/); assert.match(card, /6 ans/);
+  assert.match(await page.textContent(".invstats"), /2 objets[\s\S]*2 protégés[\s\S]*1 bientôt/);
   assert.deepEqual(errors, []);
 });

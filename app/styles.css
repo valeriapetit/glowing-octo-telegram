@@ -354,3 +354,33 @@ h2.qh{font-size:22px;margin-top:12px}
 .mg .src{margin-top:8px}
 .vs{margin:16px 0 10px}.vs p{margin:6px 0 0}
 .mglink{min-height:44px;margin-top:2px;align-self:flex-start;font-weight:600;color:var(--acc)}
+
+/* alpha 0.11: the inventory (HSH-65). Slots in a grid, a protection bar, the item card below. */
+.invstats{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.invstats span{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--fill);color:var(--ink)}
+.invstats span.w{background:var(--warnb);color:var(--warn)}
+.inv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.slot{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:128px;padding:14px 8px 10px;box-sizing:border-box;border-radius:20px;
+  background:var(--card);border:1.5px solid var(--line);color:var(--ink);font:inherit;text-align:center;cursor:pointer;transition:transform .12s ease,border-color .2s}
+.slot:active{transform:scale(.96)}
+.slot.on{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
+.slot .ic{display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:16px;background:var(--fill);color:var(--ink)}
+.slot .nm{font-size:13.5px;font-weight:600;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot .bar{width:78%;height:6px;border-radius:999px;background:var(--fill);overflow:hidden}
+.slot .bar i{display:block;height:100%;border-radius:999px;background:var(--acc)}
+.slot .lf{font-size:12px;color:var(--mut);line-height:1.2}
+.slot.soon .bar i{background:var(--warn)}.slot.soon .lf{color:var(--warn);font-weight:600}
+.slot.soon{border-color:color-mix(in srgb,var(--warn) 55%,var(--line));animation:glowsoft 2.8s ease-in-out infinite}
+@keyframes glowsoft{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--warn) 0%,transparent)}50%{box-shadow:0 0 16px 2px color-mix(in srgb,var(--warn) 30%,transparent)}}
+.slot.ended .ic{opacity:.55}.slot.ended .lf,.slot.unknown .lf{font-style:italic}
+.slot.add{border-style:dashed;color:var(--acc);justify-content:center}
+.slot.add .ic{font-size:28px;font-weight:300;color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.slot.ghost{cursor:default;border-style:dashed;opacity:.45;background:repeating-linear-gradient(135deg,var(--fill) 0 8px,transparent 8px 16px)}
+.fiche .fh{display:flex;gap:14px;align-items:center;margin-bottom:6px}
+.fiche .ic.big{flex:none;display:flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:18px;background:var(--fill)}
+.fiche .fh b{font-size:19px}.fiche .fh>div{min-width:0}.fiche .chip{display:inline-block;margin-top:6px;white-space:normal}
+.facts{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin:10px 0;font-size:15px;align-items:baseline}
+.facts dt{color:var(--mut);min-width:0}.facts dd{margin:0;font-weight:600;white-space:nowrap;text-align:right}
+@media (max-width:340px){.inv{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){.slot.soon{animation:none;box-shadow:0 0 12px 1px color-mix(in srgb,var(--warn) 25%,transparent)}.slot{transition:none}}
+.fiche{scroll-margin-bottom:calc(104px + env(safe-area-inset-bottom))}
