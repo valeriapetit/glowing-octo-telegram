@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.15/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.16/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.15");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.16");
   assert.deepEqual(errors, []);
 });
 
@@ -348,5 +348,37 @@ test("your team: the quest offers to add the pro you meet; they live in the inve
   assert.equal(await page.locator("[data-team-role]").count(), 0, "once added, the quest stops asking");
   await page.click("[data-go=appl]"); await page.click("[data-inv=items]");
   assert.ok(await page.isVisible("#addSlot"), "items are one tap away");
+  assert.deepEqual(errors, []);
+});
+
+test("save a copy: download a backup, restore it (after asking), print a clean summary", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  const { page, errors } = await phone();
+  await page.click("[data-stage=owner]");
+  await page.click("[data-go=home]");
+  await page.fill("#h_name", "Le Rosemont"); await page.click("#saveHome");
+  await page.click("[data-go=appl]"); await page.click("[data-inv=team]"); await page.click("[data-tsel='role:notary']");
+  await page.fill("#t_name", "Me Roy"); await page.click("#saveTeam");
+  await page.click("[data-go=home]");
+  await page.click("#bkD summary");
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#bkSave")]);
+  assert.match(dl.suggestedFilename(), /^home-sweet-home-\d{4}-\d{2}-\d{2}\.json$/);
+  const file = await dl.path();
+  // print: a summary with the home and the team, nothing else on the page
+  await page.evaluate(() => { window.print = () => { window.__printed = document.querySelector("#print")?.textContent; }; });
+  await page.click("#bkPrint");
+  assert.match(await page.evaluate(() => window.__printed), /Le Rosemont[\s\S]*Notaire[\s\S]*Me Roy/);
+  // wipe, then restore
+  await page.click(".install summary >> text=Effacer"); await page.click("#wipe"); await page.click("#wipe");
+  await page.click("#bkD summary");
+  await page.setInputFiles("#bkFile", { name: "x.json", mimeType: "application/json", buffer: Buffer.from("{nope") });
+  await page.waitForFunction(() => /pas une copie/.test(document.querySelector("#msg")?.textContent || ""));
+  await page.setInputFiles("#bkFile", file);
+  await page.waitForSelector("#bkGo");
+  assert.match(await page.textContent("#bkD"), /va remplacer/, "it asks before replacing");
+  await page.click("#bkGo");
+  await page.waitForFunction(() => /restauré/.test(document.querySelector("#msg")?.textContent || ""));
+  assert.equal(await page.inputValue("#h_name"), "Le Rosemont");
+  await page.click("[data-go=appl]"); await page.click("[data-inv=team]");
+  assert.match(await page.textContent(".inv.team"), /Me Roy/);
   assert.deepEqual(errors, []);
 });
