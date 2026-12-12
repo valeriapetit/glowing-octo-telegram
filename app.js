@@ -4,10 +4,11 @@
 import { CONFIG } from "./config.js";
 import { tipBlock, tipClick, tipInput, watchThanks } from "./tipjar.js";
 import { STEPS, keysQuestion, viewJourney, openPeek, playUnlock, afterJourney, celebrate, openMortgageGuide } from "./journey.js";
+import { icon, coverage, leftText, pickDefault } from "./inventory.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.10";
+const VERSION = "alpha 0.11";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -145,7 +146,7 @@ async function deleteRow(table, key, id) {
 }
 
 // ---------- state ----------
-let tab = "cal", S = { home: null, appl: [], sources: [], yearly: [], meet: [], pts: [] }, editing = null, editMeet = null, ideasOpen = false;
+let tab = "cal", S = { home: null, appl: [], sources: [], yearly: [], meet: [], pts: [] }, editing = null, editMeet = null, ideasOpen = false, selAppl = null;
 const srcById = id => S.sources.find(s => s.id === id);
 
 function legalWarranty(a) {
@@ -258,18 +259,35 @@ function viewHome() {
 
 function viewAppl() {
   const e = editing ? S.appl.find(a => a.id === editing) : null, a = e || {};
-  const cards = S.appl.map(x => {
-    const lw = legalWarranty(x), k = APPLIANCE_KINDS.find(k => k.id === x.kind);
-    return `<div class="c"><b>🔌 ${esc(applName(x))}</b> <span class="mut">${x.name && k ? esc(k[lang]) : ""}</span>
-      ${x.bought ? `<div class="when">${t("bought")}${lang === "fr" ? " :" : ":"} ${fmt(x.bought)}</div>` : ""}
-      ${x.warranty_end ? `<div>${t("warranty_end")}${lang === "fr" ? " :" : ":"} ${fmt(x.warranty_end)}</div>` : ""}
+  const today = day0(), cov = x => coverage(x, legalWarranty(x), today);
+  const sel = S.appl.find(x => x.id === selAppl) || (S.appl.length ? pickDefault(S.appl, cov) : null);
+  const label = c => c.state === "unknown" ? t("inv_unknown") : c.state === "ended" ? t("inv_ended") : leftText(t, c.left);
+  const slot = x => {
+    const c = cov(x), on = sel && x.id === sel.id;
+    return `<button class="slot ${c.state} ${on ? "on" : ""}" data-sel="${esc(x.id)}" aria-pressed="${on}" aria-controls="fiche" aria-label="${esc(applName(x))}, ${esc(label(c))}">
+      <span class="ic">${icon(x.kind)}</span><span class="nm">${esc(applName(x))}</span>
+      <span class="bar" aria-hidden="true"><i style="width:${c.state === "ok" || c.state === "soon" ? c.pct : 0}%"></i></span><span class="lf">${esc(label(c))}</span></button>`;
+  };
+  const fiche = x => {
+    const lw = legalWarranty(x), k = APPLIANCE_KINDS.find(k => k.id === x.kind), c = cov(x);
+    return `<div class="c fiche" id="fiche" aria-live="polite"><div class="fh"><span class="ic big">${icon(x.kind, 44)}</span><div>
+        <b>${esc(applName(x))}</b>${x.name && k ? `<div class="mut">${esc(k[lang])}</div>` : ""}
+        <span class="chip ${c.state === "soon" ? "w" : ""}">${c.state === "ok" || c.state === "soon" ? t("inv_covered_until", fmt(c.end)) : esc(label(c))}</span></div></div>
+      <dl class="facts">
+        <dt>${t("bought")}</dt><dd>${x.bought ? fmt(x.bought) : "—"}</dd>
+        <dt>${t("warranty_end")}</dt><dd>${x.warranty_end ? fmt(x.warranty_end) : "—"}</dd>
+      </dl>
       ${lw ? `<div class="ok">${t("legal_warranty", fmt(lw.until), lw.years)}</div><div class="src">${sourceLine(["appliance-warranty"])}</div>` : ""}
-      ${x.note ? `<div class="mut">${esc(x.note)}</div>` : ""}
+      ${x.note ? `<div class="mut">📝 ${esc(x.note)}</div>` : ""}
       <button class="link" data-edit="${esc(x.id)}">${t("edit")}</button><button class="link" data-del="${esc(x.id)}">${t("del")}</button></div>`;
-  }).join("");
-  return `<h2>🔌 ${t("appl_title")}</h2><p class="mut">${t("appl_sub")}</p>
-    ${cards || `<p class="mut">${t("appl_none")}</p>`}
-    <fieldset><legend>${e ? t("edit") : t("appl_add")}</legend><div class="fm">
+  };
+  const n = S.appl.length, nSoon = S.appl.filter(x => cov(x).state === "soon").length, nOk = S.appl.filter(x => ["ok", "soon"].includes(cov(x).state)).length;
+  const ghosts = Math.max(0, (3 - ((n + 1) % 3)) % 3);
+  return `<h2>🎒 ${t("inv_title")}</h2><p class="mut">${t("appl_sub")}</p>
+    ${n ? `<p class="invstats"><span>${t("inv_items", n)}</span><span>🛡️ ${t("inv_covered", nOk)}</span>${nSoon ? `<span class="w">✨ ${t("inv_soon", nSoon)}</span>` : ""}</p>` : ""}
+    <div class="inv">${S.appl.map(slot).join("")}<button class="slot add" id="addSlot" type="button" aria-label="${esc(t("appl_add"))}"><span class="ic">+</span><span class="nm">${t("inv_add")}</span></button>${'<span class="slot ghost" aria-hidden="true"></span>'.repeat(ghosts)}</div>
+    ${sel ? fiche(sel) : `<p class="mut">${t("appl_none")}</p>`}
+    <fieldset id="applForm"><legend>${e ? t("edit") : t("appl_add")}</legend><div class="fm">
       <label>${t("kind")}<select id="a_kind">${APPLIANCE_KINDS.map(k => `<option value="${k.id}" ${k.id === a.kind ? "selected" : ""}>${esc(k[lang])}</option>`).join("")}</select></label>
       <label>${t("appl_name")}<input id="a_name" value="${esc(a.name ?? "")}"></label>
       <label>${t("bought")}<input id="a_bought" type="date" value="${esc(a.bought ?? "")}"></label>
@@ -344,7 +362,7 @@ function signInCard() {
 }
 
 // ---------- drawing the page ----------
-const TABS = [["cal", "📅", "tab_cal"], ["home", "🏡", "tab_home"], ["meet", "🗳️", "tab_meet"], ["appl", "🔌", "tab_appl"], ["src", "📚", "tab_src"]];
+const TABS = [["cal", "📅", "tab_cal"], ["home", "🏡", "tab_home"], ["meet", "🗳️", "tab_meet"], ["appl", "🎒", "tab_appl"], ["src", "📚", "tab_src"]];
 function chrome() {
   document.documentElement.lang = lang;
   $("#tagline").textContent = t("tagline");
@@ -421,10 +439,21 @@ document.addEventListener("click", async ev => {
     const v = id => $("#a_" + id).value.trim() || null;
     const a = { kind: v("kind"), name: v("name"), bought: v("bought"), warranty_end: v("warranty_end"), note: v("note") };
     if (editing) a.id = editing;
-    await guard(async () => { await store.saveAppliance(a); editing = null; S.appl = await store.appliances(); draw(); });
+    await guard(async () => {
+      const before = new Set(S.appl.map(x => x.id));
+      await store.saveAppliance(a); editing = null; S.appl = await store.appliances();
+      selAppl = a.id || S.appl.find(x => !before.has(x.id))?.id || null; draw();
+    });
     return;
   }
   if (el.id === "cancelAppl") { editing = null; draw(); return; }
+  if (el.dataset.sel) { // pick an item: its card glides into view if it's below the screen
+    selAppl = el.dataset.sel; draw(); $(`[data-sel="${el.dataset.sel}"]`)?.focus({ preventScroll: true });
+    const f = $("#fiche"), r = f?.getBoundingClientRect(), navTop = $("#nav")?.getBoundingClientRect().top ?? innerHeight;
+    if (r && r.top > navTop - 80) f.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
+    return;
+  }
+  if (el.id === "addSlot") { editing = null; draw(); $("#applForm").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); $("#a_kind").focus({ preventScroll: true }); return; }
   if (el.dataset.edit) { editing = el.dataset.edit; draw(); $("#a_kind").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   if (el.dataset.del) { // tap once: "Sure?" — tap again: delete (no pop-ups, they're blocked in some apps)
     if (!el.dataset.armed) { el.dataset.armed = "1"; el.textContent = t("sure_delete"); el.classList.add("danger"); return; }
