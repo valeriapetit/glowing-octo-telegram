@@ -344,3 +344,13 @@ h2.qh{font-size:22px;margin-top:12px}
 .qwrap{display:flex;flex-direction:column}
 /* Short phones (iPhone SE): the next step comes first, the map right below it */
 @media (max-height:740px){.qwrap .questc{order:-1;margin-bottom:12px}}
+
+/* alpha 0.10: where to get your mortgage (HSH-64) */
+.mg{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:.5px solid var(--line)}
+.mg b{font-size:17px}.mg p{margin:3px 0 0}
+.mgn{flex:none;width:28px;height:28px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.names{list-style:none;padding:0;margin:10px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.names li{font-size:14px;font-weight:600;padding:5px 11px;border-radius:999px;background:var(--fill);color:var(--ink)}
+.mg .src{margin-top:8px}
+.vs{margin:16px 0 10px}.vs p{margin:6px 0 0}
+.mglink{min-height:44px;margin-top:2px;align-self:flex-start;font-weight:600;color:var(--acc)}

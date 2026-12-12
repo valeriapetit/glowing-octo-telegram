@@ -3,11 +3,11 @@
 // of what's coming, each Quebec rule linked to its official source with a "checked" date.
 import { CONFIG } from "./config.js";
 import { tipBlock, tipClick, tipInput, watchThanks } from "./tipjar.js";
-import { STEPS, keysQuestion, viewJourney, openPeek, playUnlock, afterJourney, celebrate } from "./journey.js";
+import { STEPS, keysQuestion, viewJourney, openPeek, playUnlock, afterJourney, celebrate, openMortgageGuide } from "./journey.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.09";
+const VERSION = "alpha 0.10";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -247,7 +247,8 @@ function viewHome() {
       <label class="check"><input id="h_first_home" type="checkbox" ${h.first_home ? "checked" : ""}> ${t("first_home")}</label>
     </div></fieldset>
     <fieldset><legend>🏦 ${t("mortgage")}</legend><div class="fm">${inp("mortgage_lender", t("lender"))}${inp("mortgage_renewal", t("mortgage_renewal"), "date")}</div>
-      <div class="src">${sourceLine(["mortgage-renewal"])}</div></fieldset>
+      <div class="src">${sourceLine(["mortgage-renewal"])}</div>
+      <p><button class="link mglink" id="mortGuide" type="button">🏦 ${t("mg_title")}${t("qmark")}</button></p></fieldset>
     <fieldset><legend>🛡️ ${t("insurance")}</legend><div class="fm">${inp("insurance_company", t("insurer"))}${inp("insurance_renewal", t("insurance_renewal"), "date")}</div>
       <div class="src">${sourceLine(["condo-insurance"])}</div></fieldset>
     <p><button class="p" id="saveHome">${t("save")}</button> <span id="msg" class="ok"></span></p>
@@ -401,6 +402,7 @@ document.addEventListener("click", async ev => {
     return;
   }
   if (el.id === "peek" || el.id === "peekMap") { openPeek(t); return; }
+  if (el.id === "mortGuide") { openMortgageGuide(t, sourceLine); return; }
   if (el.id === "toBoss") { $("#bossCard").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); $("#gotKeys").focus({ preventScroll: true }); return; }
   if (el.id === "gotKeys") {
     const date = $("#keysDate").value || S.home?.purchase_date || null;

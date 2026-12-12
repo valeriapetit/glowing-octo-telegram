@@ -83,7 +83,8 @@ export function viewJourney({ t, esc, home }) {
       <div class="bd"><span class="zk">${t("zone_" + s)}</span>${done.has(s) ? `<s>${t("step_" + s)}</s>` : t("step_" + s)}${s === next ? `<div class="nexttag">${t("q_next")}</div>` : ""}</div></div>`).join("");
   const quest = next
     ? `<div class="c questc"><span class="kick">📍 ${t("zone_" + next)}</span><b>${t("step_" + next)}</b>
-        <button class="p wide" id="nextStep" data-step="${next}">${t("q_done_btn", XP)}</button></div>`
+        <button class="p wide" id="nextStep" data-step="${next}">${t("q_done_btn", XP)}</button>
+        ${next === "preapproval" || next === "financing" ? `<button class="link mglink" id="mortGuide" type="button">🏦 ${t("mg_title")}${t("qmark")}</button>` : ""}</div>`
     : `<div class="c questc ready"><span class="kick">${t("zone_boss")}</span><b>${t("q_boss_ready")}</b>
         <button class="p wide" id="toBoss">${t("q_boss_btn")}</button></div>`;
   return `<h2 class="qh">🗺️ ${t("q_title")}</h2>
@@ -139,12 +140,32 @@ const rubber = (x, dim, c = 0.55) => (x * dim * c) / (dim + c * x);
 // The peek: a bottom sheet, read-only. Close it with the button, a tap outside, Escape,
 // or by dragging it down (it follows the finger and keeps the speed of the throw).
 export function openPeek(t) {
-  const d = document.createElement("dialog");
-  d.className = "sheet"; d.setAttribute("aria-labelledby", "peekT");
-  d.innerHTML = `<div class="sheethead"><div class="grab" aria-hidden="true"></div>
-    <h2 id="peekT" tabindex="-1" autofocus>🔭 ${t("peek_title")}</h2><p class="mut">${t("peek_sub")}</p></div>
+  openSheet(`<div class="sheethead"><div class="grab" aria-hidden="true"></div>
+    <h2 id="sheetT" tabindex="-1" autofocus>🔭 ${t("peek_title")}</h2><p class="mut">${t("peek_sub")}</p></div>
     <ol class="peekl">${AHEAD.map((a, i) => `<li style="--i:${i}"><span class="dot" aria-hidden="true">${LOCK}</span><span class="pb"><span class="when">${t("when_" + a.when)}</span><b>${t("peek_" + a.k)}</b><span class="mut">${t("peek_" + a.k + "_d")}</span></span></li>`).join("")}</ol>
-    <p class="calm">${t("peek_calm")}</p><p><button class="p wide" id="peekClose">${t("peek_close")}</button></p>`;
+    <p class="calm">${t("peek_calm")}</p><p><button class="p wide" id="peekClose">${t("peek_close")}</button></p>`, "#peek");
+}
+
+// "Where to get your mortgage": three doors in, and broker vs. a lender like MCAP (HSH-64).
+// Neutral on purpose: names in alphabetical-ish order, no rates, no "best".
+export function openMortgageGuide(t, sourceLine) {
+  const chips = list => `<ul class="names">${list.map(n => `<li>${n}</li>`).join("")}</ul>`;
+  openSheet(`<div class="sheethead"><div class="grab" aria-hidden="true"></div>
+    <h2 id="sheetT" tabindex="-1" autofocus>🏦 ${t("mg_title")}</h2><p class="mut">${t("mg_sub")}</p></div>
+    <div class="mg"><span class="mgn">1</span><div><b>${t("mg_banks")}</b><p class="mut">${t("mg_banks_d")}</p>
+      ${chips(["Desjardins", t("mg_bn"), "BMO", "CIBC", "RBC", t("mg_scotia"), "TD"])}</div></div>
+    <div class="mg"><span class="mgn">2</span><div><b>${t("mg_brokers")}</b><p class="mut">${t("mg_brokers_d")}</p></div></div>
+    <div class="mg"><span class="mgn">3</span><div><b>${t("mg_mono")}</b><p class="mut">${t("mg_mono_d")}</p>
+      ${chips(["First National", "MCAP"])}<div class="src">${sourceLine(["mcap-brokers", "firstnational-brokers"])}</div></div></div>
+    <div class="c hi vs"><b>${t("mg_vs_title")}</b><p>${t("mg_vs")}</p></div>
+    <p class="mut small">${t("mg_note")}</p><p><button class="p wide" id="peekClose">${t("peek_close")}</button></p>`, "#mortGuide");
+}
+
+// One bottom sheet for both: enters and leaves from the bottom, drag the top to dismiss.
+function openSheet(inner, back) {
+  const d = document.createElement("dialog");
+  d.className = "sheet"; d.setAttribute("aria-labelledby", "sheetT");
+  d.innerHTML = inner;
   document.body.append(d);
 
   let leaving = false;
@@ -158,7 +179,7 @@ export function openPeek(t) {
     d.addEventListener("transitionend", done, { once: true }); setTimeout(done, ms + 80);
   };
   d.addEventListener("cancel", e => { e.preventDefault(); leave(); });
-  d.addEventListener("close", () => { d.remove(); document.querySelector("#peek")?.focus(); });
+  d.addEventListener("close", () => { d.remove(); document.querySelector(back)?.focus(); });
   d.addEventListener("click", e => { if (!moved && (e.target === d || e.target.id === "peekClose")) leave(); });
 
   // Drag to dismiss, from the handle and title area (the list itself can still scroll).
