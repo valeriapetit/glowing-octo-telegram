@@ -2,6 +2,7 @@
 // a fogged maintenance area you can peek into, and the unlock moment.
 // Shown on the Calendar only for people who said they don't have their keys yet.
 
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const STEPS = ["preapproval", "visits", "offer", "inspection", "financing", "notary"];
 
 // Clé, the guide (one line weight, one green accent, from the design book).
@@ -19,21 +20,110 @@ export function keysQuestion(t) {
     <div class="row2"><button class="p" data-stage="owner">${t("keys_yes")}</button><button class="ghost" data-stage="buying">${t("keys_not_yet")}</button></div></div>`;
 }
 
+// ---------- The map (a game-like overview of the whole journey, original line art) ----------
+// Zones go from the bottom of the map to the top: the six steps, the Door (final boss), then the fogged lands.
+const XP = 100;
+// Drawn on a 340 x 300 sketch, then squeezed to 340 x 250 so the next-step button stays above the fold.
+const Y = y => Math.round(10 + (y - 10) * 0.82), H = 256;
+const PTS = [[48, 262], [150, 268], [262, 242], [238, 178], [128, 170], [62, 118], [176, 84], [272, 46]].map(([x, y]) => [x, Y(y)]);
+const up = y0 => `transform="translate(0 ${Y(y0) - y0})"`; // move a sketch drawn at y0 to its squeezed spot
+// Where Clé stands: just above the zone; at the Door, beside it so the building stays visible.
+const TOK = PTS.map(([x, y], i) => i === 6 ? [x - 30, y + 2] : i === 2 ? [x + 27, y - 4] : [x, y - 24]);
+let shownAt = null, listOpen = false; // where Clé stood the last time the map was drawn, so it can walk to the new spot
+
+// A smooth path through the points (Catmull-Rom turned into curves), one piece per segment.
+function seg(i) {
+  const p = k => PTS[Math.max(0, Math.min(PTS.length - 1, k))];
+  const [p0, p1, p2, p3] = [p(i - 1), p(i), p(i + 1), p(i + 2)];
+  const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+  return `M${p1}C${c1} ${c2} ${p2}`;
+}
+const CHECK = `<path d="M-5 0l3.5 3.5L5-4" class="ck"/>`;
+// Little landmarks, one per zone (same line weight as Clé).
+const MARKS = `<g class="mk">
+  <g ${up(250)}><path d="M6 250q18-24 36 0q14-16 28 0"/></g>
+  <g ${up(256)}><path d="M184 262l8-18 8 18zM198 258l7-15 7 15zM176 254l6-13 6 13M192 262v5M205 258v5"/></g>
+  <g ${up(252)}><path d="M238 252q24-18 48 0M241 249v7M283 249v7"/><path d="M236 266q6-4 12 0t12 0t12 0t12 0" class="water"/></g>
+  <g ${up(180)}><path d="M276 186v-11a13 13 0 0 1 26 0v11"/></g>
+  <g ${up(150)}><path d="M152 158v-22h22v22M152 136v-5h5v5h6v-5h5v5h6v-5"/></g>
+  <g ${up(110)}><path d="M16 106l18-12 18 12zM20 106v14M30 106v14M40 106v14M48 106v14M14 121h40"/></g>
+</g>`;
+const BOSS = `<g class="bossb" transform="translate(16 ${Y(72) - 72})"><path d="M140 72V34l20-12 20 12v38"/><path d="M148 42h6M166 42h6M148 54h6M166 54h6"/><path d="M160 22v-8l9 4-9 4"/></g>`;
+const FOG = `<g class="fogz" ${up(46)}><path d="M214 70q-10-16 8-22q2-18 22-14q10-16 30-6q20-8 28 10q22 2 18 22q10 14-8 22H222q-16 0-8-12z"/></g>`;
+
+function mapSvg(t, n) {
+  const ready = n === STEPS.length;
+  const nodes = STEPS.map((s, i) => {
+    const [x, y] = PTS[i], st = i < n ? "done" : i === n ? "next" : "todo";
+    return `<g class="nd ${st}" transform="translate(${x} ${y})"><circle r="12"/>${st === "done" ? CHECK : `<text class="num" y="4">${i + 1}</text>`}</g>
+      <text class="lbl ${st}" x="${Math.max(40, Math.min(300, x))}" y="${y + 24}">${t("zone_" + s)}</text>`;
+  }).join("");
+  const segs = PTS.slice(0, -1).map((_, i) => `<path class="road ${i < n ? "done" : i === 7 - 1 ? "fogroad" : ""}" d="${seg(i)}"/>`).join("");
+  const [bx, by] = PTS[6], [fx, fy] = PTS[7];
+  return `<svg class="map" viewBox="0 0 340 ${H}" role="img" aria-label="${t("map_aria", n, STEPS.length)}">
+    <defs><pattern id="mg" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" class="grid"/></pattern>
+      <pattern id="mf" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V10" class="fogl2"/></pattern></defs>
+    <rect width="340" height="${H}" fill="url(#mg)"/>${MARKS}${segs}${BOSS}
+    <g class="nd boss ${ready ? "next" : "todo"}" transform="translate(${bx} ${by})"><circle r="14"/><path d="M0-5a3 3 0 1 1 0.01 0M0-2v6" class="kh"/></g>
+    <text class="lbl boss" x="${bx + 8}" y="${by + 28}">${t("zone_boss")}</text>
+    ${FOG}<rect x="208" y="${Y(16)}" width="128" height="68" rx="28" fill="url(#mf)" class="fogp"/>
+    <g class="lockz" transform="translate(${fx} ${fy + 2})"><rect x="-8" y="-2" width="16" height="12" rx="3"/><path d="M-5-2v-4a5 5 0 0 1 10 0v4"/></g>
+    <text class="lbl fogt" x="${fx}" y="${fy + 36}">${t("zone_fog")}</text>
+    ${nodes}
+    <g class="token" data-at="${n}" style="transform:translate(${TOK[shownAt ?? n][0]}px,${TOK[shownAt ?? n][1]}px)">
+      <path d="M0 11v8" class="stem"/><circle r="11" class="head"/><circle cx="-4" cy="-1" r="2.2" class="eye"/><circle cx="4" cy="-1" r="2.2" class="eye"/><path d="M-4 4q4 3 8 0" class="eye"/></g>
+  </svg>`;
+}
+
 export function viewJourney({ t, esc, home }) {
   const done = new Set(home.journey || []);
   const n = STEPS.filter(s => done.has(s)).length, next = STEPS.find(s => !done.has(s));
   const steps = STEPS.map(s => `<div class="pt ${done.has(s) ? "done" : ""} ${s === next ? "next" : ""}">
       <button class="tick ${done.has(s) ? "on" : ""}" data-step="${s}" aria-pressed="${done.has(s)}" aria-label="${esc(t("step_" + s))}"></button>
-      <div class="bd">${done.has(s) ? `<s>${t("step_" + s)}</s>` : t("step_" + s)}${s === next ? `<div class="nexttag">${t("q_next")}</div>` : ""}</div></div>`).join("");
-  return `<h2>🗺️ ${t("q_title")}</h2><p class="mut">${t("q_sub")}</p>
-    <div class="xp" role="progressbar" aria-label="${esc(t("q_progress"))}" aria-valuemin="0" aria-valuemax="${STEPS.length + 1}" aria-valuenow="${n}">
-      <div class="xpl"><span>${t("q_level", n + 1)}</span><span>${n}/${STEPS.length + 1}</span></div><div class="xpbar"><i style="width:${Math.round(100 * n / (STEPS.length + 1))}%"></i></div></div>
-    <div class="c pts journey">${steps}</div>
-    <div class="c boss"><div class="bosshead">${CLE}<div><span class="kick">${t("boss_kicker")}</span><h3>${t("boss_title")}</h3><p class="mut">${t("boss_text")}</p></div></div>
+      <div class="bd"><span class="zk">${t("zone_" + s)}</span>${done.has(s) ? `<s>${t("step_" + s)}</s>` : t("step_" + s)}${s === next ? `<div class="nexttag">${t("q_next")}</div>` : ""}</div></div>`).join("");
+  const quest = next
+    ? `<div class="c questc"><span class="kick">📍 ${t("zone_" + next)}</span><b>${t("step_" + next)}</b>
+        <button class="p wide" id="nextStep" data-step="${next}">${t("q_done_btn", XP)}</button></div>`
+    : `<div class="c questc ready"><span class="kick">${t("zone_boss")}</span><b>${t("q_boss_ready")}</b>
+        <button class="p wide" id="toBoss">${t("q_boss_btn")}</button></div>`;
+  return `<h2 class="qh">🗺️ ${t("q_title")}</h2>
+    <div class="qwrap"><div class="qmap">
+      <div class="hud"><div class="xp" role="progressbar" aria-label="${esc(t("q_progress"))}" aria-valuemin="0" aria-valuemax="${STEPS.length + 1}" aria-valuenow="${n}">
+        <div class="xpl"><span>${t("q_level", n + 1)}</span><span>${n * XP} XP</span></div><div class="xpbar"><i style="width:${Math.round(100 * n / (STEPS.length + 1))}%"></i></div></div></div>
+      ${mapSvg(t, n)}
+      <button class="mapfog" id="peekMap" type="button" aria-label="${esc(t("peek_btn"))} : ${esc(t("zone_fog"))}"></button>
+    </div>
+    ${quest}</div>
+    <details class="c qlist" ${listOpen ? "open" : ""}><summary>${t("q_all_steps")} <span class="mut">${n}/${STEPS.length}</span></summary><div class="pts journey">${steps}</div></details>
+    <div class="c boss" id="bossCard"><div class="bosshead">${CLE}<div><span class="kick">${t("boss_kicker")}</span><h3>${t("boss_title")}</h3><p class="mut">${t("boss_text")}</p></div></div>
       <label>${t("boss_date")}<input id="keysDate" type="date" value="${esc(home.purchase_date ?? "")}"></label>
       <p><button class="p wide" id="gotKeys">${t("boss_btn")}</button></p></div>
     <button class="fog" id="peek" type="button"><span class="fogi">${LOCK}</span><span><b>${t("fog_title")}</b><span class="mut">${t("fog_text")}</span><span class="peeklink">🔭 ${t("peek_btn")}</span></span></button>
     <p class="mut small center"><button class="link" data-stage="owner">${t("q_already")}</button></p>`;
+}
+
+// After the map is drawn: Clé walks from where it stood to the new zone.
+export function afterJourney() {
+  const list = document.querySelector(".qlist");
+  if (list) list.ontoggle = () => { listOpen = list.open; };
+  const tok = document.querySelector(".map .token");
+  if (!tok) { shownAt = null; return; }
+  const to = +tok.dataset.at;
+  if (shownAt !== null && shownAt !== to && !reduced()) {
+    requestAnimationFrame(() => requestAnimationFrame(() => { tok.style.transform = `translate(${TOK[to][0]}px,${TOK[to][1]}px)`; }));
+  } else tok.style.transform = `translate(${TOK[to][0]}px,${TOK[to][1]}px)`;
+  shownAt = to;
+}
+
+// A small reward when a zone is cleared: "+100 XP", and the zone's name.
+export function celebrate(t, step) {
+  document.querySelector(".toast")?.remove();
+  const el = document.createElement("div");
+  el.className = "toast"; el.setAttribute("role", "status");
+  el.innerHTML = `<b>+${XP} XP</b><span>${t("q_cleared", t("zone_" + step))}</span>`;
+  document.body.append(el);
+  navigator.vibrate?.(8);
+  setTimeout(() => { el.classList.add("bye"); setTimeout(() => el.remove(), 400); }, 2200);
 }
 
 // The peek and the unlock share one list: what waits behind the fog.
@@ -42,7 +132,6 @@ const AHEAD = [
   { k: "welcome", when: "first" }, { k: "taxes", when: "yearly" }, { k: "insurance", when: "yearly" },
   { k: "warranties", when: "once" }, { k: "meetings", when: "yearly" }, { k: "monthly", when: "monthly" },
 ];
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // The rubber band Apple uses at edges: the further you pull, the less it follows.
 const rubber = (x, dim, c = 0.55) => (x * dim * c) / (dim + c * x);

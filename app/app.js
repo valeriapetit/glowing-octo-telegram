@@ -3,11 +3,11 @@
 // of what's coming, each Quebec rule linked to its official source with a "checked" date.
 import { CONFIG } from "./config.js";
 import { tipBlock, tipClick, tipInput, watchThanks } from "./tipjar.js";
-import { STEPS, keysQuestion, viewJourney, openPeek, playUnlock } from "./journey.js";
+import { STEPS, keysQuestion, viewJourney, openPeek, playUnlock, afterJourney, celebrate } from "./journey.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.08";
+const VERSION = "alpha 0.09";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -376,6 +376,7 @@ function draw() {
   chrome();
   $("#nav").innerHTML = TABS.map(([id, ic, k]) => `<button class="${id === tab ? "on" : ""}" data-go="${id}"><span class="i">${ic}</span>${t(k)}</button>`).join("");
   $("#v").innerHTML = tab === "home" ? viewHome() : tab === "appl" ? viewAppl() : tab === "meet" ? viewMeet() : tab === "src" ? viewSrc() : viewCal();
+  afterJourney();
 }
 
 // ---------- taps and clicks ----------
@@ -390,11 +391,17 @@ document.addEventListener("click", async ev => {
   if (el.dataset.stage) { await guard(async () => { S.home = await store.saveHome({ ...(S.home || { first_home: true }), stage: el.dataset.stage }); draw(); scrollTo(0, 0); }); return; }
   if (el.dataset.step) {
     const j = new Set(S.home?.journey || []), s = el.dataset.step;
-    j.has(s) ? j.delete(s) : j.add(s);
-    await guard(async () => { S.home = await store.saveHome({ ...S.home, journey: STEPS.filter(x => j.has(x)) }); draw(); $(`[data-step="${s}"]`)?.focus(); });
+    const adding = !j.has(s), fromCard = el.id === "nextStep";
+    adding ? j.add(s) : j.delete(s);
+    await guard(async () => {
+      S.home = await store.saveHome({ ...S.home, journey: STEPS.filter(x => j.has(x)) }); draw();
+      (fromCard ? $("#nextStep") || $("#toBoss") : $(`.tick[data-step="${s}"]`))?.focus({ preventScroll: fromCard });
+      if (adding) celebrate(t, s);
+    });
     return;
   }
-  if (el.id === "peek") { openPeek(t); return; }
+  if (el.id === "peek" || el.id === "peekMap") { openPeek(t); return; }
+  if (el.id === "toBoss") { $("#bossCard").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); $("#gotKeys").focus({ preventScroll: true }); return; }
   if (el.id === "gotKeys") {
     const date = $("#keysDate").value || S.home?.purchase_date || null;
     await guard(async () => { S.home = await store.saveHome({ ...S.home, stage: "owner", purchase_date: date, journey: STEPS }); playUnlock(t, () => { draw(); scrollTo(0, 0); }); });

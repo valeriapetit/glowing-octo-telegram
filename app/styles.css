@@ -286,3 +286,61 @@ dialog.unlock .ub{justify-content:flex-start}
   dialog.unlock.on .cle{animation:none;transform:rotate(-90deg)}dialog.unlock.on .glow{animation:none;opacity:.45;transform:none}
   .fogh{display:none}dialog.unlock *{transform:none!important;transition-delay:0s!important;transition-duration:.25s!important}
   .xpbar i{transition:none}dialog.sheet,dialog.sheet::backdrop,.peekl li{animation:none}}
+
+/* alpha 0.09: the quest map (HSH-63). One line weight, one accent, the floor-plan grid as ground. */
+.qmap{position:relative;margin:6px 0 12px;border-radius:26px;overflow:hidden;background:var(--card);border:.5px solid var(--line);box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 28px rgba(0,0,0,.06)}
+.map{display:block;width:100%;height:auto}
+.map .grid{fill:none;stroke:var(--line);stroke-width:.6;opacity:.7}
+.map .mk path,.map .bossb path{fill:none;stroke:var(--mut);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
+.map .mk .water{stroke:var(--acc);opacity:.45}
+.map .bossb path{stroke:var(--ink);stroke-width:2;opacity:1}
+.map .road{fill:none;stroke:var(--line);stroke-width:5;stroke-linecap:round;stroke-dasharray:1 9}
+.map .road.done{stroke:var(--acc);stroke-dasharray:none;stroke-width:4}
+.map .road.fogroad{opacity:.5}
+.map .nd circle{fill:var(--card);stroke:var(--line);stroke-width:2}
+.map .nd .num{font:700 11px/1 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;text-anchor:middle;fill:var(--mut)}
+.map .nd.done circle{fill:var(--acc);stroke:var(--acc)}
+.map .nd .ck{fill:none;stroke:var(--card);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.map .nd.next circle{stroke:var(--acc);stroke-width:3}.map .nd.next .num{fill:var(--acc)}
+.map .nd.next::before{content:none}
+.map .nd.next circle{animation:beacon 2.4s ease-in-out infinite}
+@keyframes beacon{0%,100%{stroke-width:3}50%{stroke-width:6;stroke-opacity:.55}}
+.map .nd.boss circle{stroke:var(--warn);stroke-width:2.5}.map .nd.boss.next circle{stroke:var(--warn)}
+.map .nd .kh{fill:none;stroke:var(--warn);stroke-width:2;stroke-linecap:round}
+.map .lbl{font:600 10.5px/1 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;text-anchor:middle;fill:var(--mut);paint-order:stroke;stroke:var(--card);stroke-width:4;stroke-linejoin:round}
+.map .lbl.next{fill:var(--acc);font-weight:700}.map .lbl.done{opacity:.8}
+.map .lbl.boss{fill:var(--warn);font-weight:700}
+.map .fogz path{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.map .fogl2{stroke:var(--line);stroke-width:3}
+.map .fogp{opacity:.55;pointer-events:none}
+.map .lockz rect,.map .lockz path{fill:var(--card);stroke:var(--mut);stroke-width:1.8;stroke-linejoin:round}
+.map .lockz path{fill:none}
+.map .lbl.fogt{fill:var(--mut);font-style:italic}
+.map .token{transition:transform 1s cubic-bezier(.34,1.25,.64,1)}
+.map .token .head{fill:var(--card);stroke:var(--ink);stroke-width:2}
+.map .token .eye{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round}
+.map .token circle.eye{fill:var(--ink);stroke:none}
+.map .token .stem{stroke:var(--acc);stroke-width:3;stroke-linecap:round}
+.hud{position:absolute;left:10px;top:10px;z-index:1;width:126px;box-sizing:border-box;padding:7px 10px 9px;border-radius:16px;background:color-mix(in srgb,var(--card) 78%,transparent);-webkit-backdrop-filter:blur(14px) saturate(180%);backdrop-filter:blur(14px) saturate(180%);border:.5px solid var(--line)}
+.hud .xp{margin:0}.hud .xpl{gap:8px;font-size:12.5px;color:var(--ink);margin-bottom:5px}.hud .xpl span:last-child{color:var(--acc)}
+.mapfog{position:absolute;right:0;top:0;width:40%;height:34%;border:0;background:transparent;cursor:pointer;border-radius:0 26px 0 26px}
+.mapfog:focus-visible{outline:3px solid var(--acc);outline-offset:-6px}
+.mapfog:active{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.questc{display:flex;flex-direction:column;gap:4px}.questc .kick{color:var(--acc)}.questc b{font-size:19px;letter-spacing:-.01em;line-height:1.25}
+.questc button{margin-top:6px}.questc.ready .kick{color:var(--warn)}
+.qlist summary{cursor:pointer;font-weight:600;display:flex;justify-content:space-between;list-style:none;min-height:28px;align-items:center}
+.qlist summary::-webkit-details-marker{display:none}.qlist summary::after{content:"›";transform:rotate(90deg);color:var(--mut);font-size:20px;margin-left:8px}
+.qlist[open] summary::after{transform:rotate(-90deg)}.qlist .pts{margin-top:8px}
+.zk{display:block;font-size:12px;font-weight:600;color:var(--mut)}
+.toast{pointer-events:none;position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));z-index:50;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:11px 18px;border-radius:22px;width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;
+  background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border:.5px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.14);
+  animation:toastIn .45s cubic-bezier(.34,1.4,.64,1)}
+.toast b{color:var(--acc);white-space:nowrap}
+.toast.bye{opacity:0;transform:translate(-50%,-12px);transition:opacity .3s,transform .3s}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,-16px) scale(.92)}}
+@media (prefers-reduced-motion:reduce){.map .token{transition:none}.map .nd.next circle{animation:none}.toast{animation:none}.toast.bye{transition:opacity .2s;transform:translateX(-50%)}}
+
+h2.qh{font-size:22px;margin-top:12px}
+.qwrap{display:flex;flex-direction:column}
+/* Short phones (iPhone SE): the next step comes first, the map right below it */
+@media (max-height:740px){.qwrap .questc{order:-1;margin-bottom:12px}}

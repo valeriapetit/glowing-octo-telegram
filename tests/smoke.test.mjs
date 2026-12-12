@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.08/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.09/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.08");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.09");
   assert.deepEqual(errors, []);
 });
 
@@ -190,8 +190,14 @@ test("buying quest: tick steps, peek ahead, beat the 'I got my keys' boss, maint
   const { page, errors } = await phone();
   await page.click("[data-stage=buying]");
   assert.match(await page.textContent("main h2"), /Ta quête vers tes clés/);
-  await page.click("[data-step=preapproval]");
+  assert.ok(await page.isVisible(".qmap svg.map"), "the quest map is the first thing on the screen");
+  await page.click("#nextStep");
   assert.equal(await page.getAttribute(".xp", "aria-valuenow"), "1");
+  assert.match(await page.textContent(".toast"), /\+100 XP.*Vallée du Budget/);
+  assert.match(await page.textContent(".questc"), /Forêt des Visites/, "the next-step card moved on");
+  await page.click(".qlist summary"); await page.click(".tick[data-step=preapproval]");
+  assert.equal(await page.getAttribute(".xp", "aria-valuenow"), "0", "the full list can undo a step");
+  await page.click(".tick[data-step=preapproval]");
   assert.match(await page.textContent(".pt.next"), /Visiter/, "the next step is highlighted");
   await page.click("#peek");
   assert.ok(await page.isVisible("dialog.sheet"));
