@@ -6,10 +6,11 @@ import { tipBlock, tipClick, tipInput, watchThanks } from "./tipjar.js";
 import { STEPS, keysQuestion, viewJourney, openPeek, playUnlock, afterJourney, celebrate, openMortgageGuide } from "./journey.js";
 import { icon, coverage, leftText, pickDefault } from "./inventory.js";
 import { ROLES, character, slots } from "./team.js";
+import { makeBackup, readBackup, download } from "./backup.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.15";
+const VERSION = "alpha 0.16";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -157,7 +158,7 @@ async function deleteRow(table, key, id) {
 }
 
 // ---------- state ----------
-let tab = "cal", S = { home: null, appl: [], sources: [], yearly: [], meet: [], pts: [], team: [] }, editing = null, editMeet = null, ideasOpen = false, selAppl = null, flash = "", tipOpen = false, invView = "items", teamSel = null, teamEdit = false;
+let tab = "cal", S = { home: null, appl: [], sources: [], yearly: [], meet: [], pts: [], team: [] }, editing = null, editMeet = null, ideasOpen = false, selAppl = null, flash = "", tipOpen = false, invView = "items", teamSel = null, teamEdit = false, pending = null, bkOpen = false;
 const srcById = id => S.sources.find(s => s.id === id);
 
 function legalWarranty(a) {
@@ -267,6 +268,13 @@ function viewHome() {
       <div class="src">${sourceLine(["condo-insurance"])}</div></fieldset>
     <p><button class="p" id="saveHome">${t("save")}</button> <span id="msg" class="ok" role="status">${esc(flash)}</span></p>
     ${S.home && S.home.stage !== "buying" ? `<p class="mut small"><button class="link" data-stage="buying" data-tab="cal" type="button">🗺️ ${t("back_to_quest")}</button></p>` : ""}
+    <details class="install" id="bkD" ${bkOpen || pending ? "open" : ""}><summary>💾 ${t("bk_title")}</summary><p>${t("bk_text")}</p>
+      <p class="row2"><button class="ghost" id="bkSave" type="button">⬇️ ${t("bk_save")}</button><button class="ghost" id="bkPrint" type="button">🖨️ ${t("bk_print")}</button></p>
+      <p class="mut small">${t("bk_print_hint")}</p>
+      ${pending ? `<div class="c w" role="alert"><p>${t("bk_confirm", pending.saved ? fmt(pending.saved) : "?")}</p>
+        <p class="row2"><button class="p" id="bkGo" type="button">${t("bk_replace")}</button><button class="ghost" id="bkCancel" type="button">${t("cancel")}</button></p></div>`
+        : `<p><button class="link" id="bkLoad" type="button">⬆️ ${t("bk_restore")}</button></p>`}
+      <input type="file" id="bkFile" accept=".json,application/json" hidden></details>
     <details class="install"><summary>🗑️ ${t("wipe_title")}</summary><p>${t(local() ? "wipe_text_demo" : "wipe_text")}</p>
       <p><button class="ghost" id="wipe">${t("wipe_btn")}</button></p>
       ${local() ? "" : `<p class="mut small">${t("close_acct_text")}</p><p><button class="ghost" id="closeAcct">${t("close_acct_btn")}</button></p>`}</details>`;
@@ -341,6 +349,38 @@ function viewAppl() {
       <label>${t("note")}<input id="a_note" value="${esc(a.note ?? "")}"></label>
     </div><p class="mut" style="font-size:14px">${t("legal_hint")}</p>
     <p><button class="p" id="saveAppl">${t("save")}</button> ${e ? `<button class="ghost" id="cancelAppl">${t("cancel")}</button>` : ""}</p></fieldset>`;
+}
+
+// A clean summary for paper or the phone's "Save as PDF" (HSH-70). No PDF library: the print styles do the work.
+function printSummary() {
+  const h = S.home || {}, row = (k, v) => v ? `<tr><th>${k}</th><td>${esc(v)}</td></tr>` : "";
+  const city = CITIES.find(c => c.id === h.city)?.name;
+  const sec = (title, body) => body ? `<h2>${title}</h2>${body}` : "";
+  const homeT = [row(t("home_name"), h.name), row(t("city"), city), row(t("purchase"), h.purchase_date && fmt(h.purchase_date)),
+    row(`${t("mortgage")} · ${t("lender")}`, h.mortgage_lender), row(`${t("mortgage")} · ${t("mortgage_renewal")}`, h.mortgage_renewal && fmt(h.mortgage_renewal)),
+    row(`${t("insurance")} · ${t("insurer")}`, h.insurance_company), row(`${t("insurance")} · ${t("insurance_renewal")}`, h.insurance_renewal && fmt(h.insurance_renewal))].join("");
+  const quest = h.stage === "buying" ? `<ul>${STEPS.map(s => `<li>${(h.journey || []).includes(s) ? "✓" : "○"} ${t("step_" + s)}</li>`).join("")}</ul>` : "";
+  const dates = S.home ? buildCalendar().filter(e => e.n >= 0).map(e => `<tr><th>${esc(dateText(e))}</th><td>${e.icon} ${esc(e.title)}</td></tr>`).join("") : "";
+  const appl = S.appl.map(a => { const lw = legalWarranty(a);
+    return `<tr><th>${esc(applName(a))}</th><td>${[a.bought && `${t("bought")} : ${fmt(a.bought)}`, a.warranty_end && `${t("warranty_end")} : ${fmt(a.warranty_end)}`,
+      lw && t("legal_warranty", fmt(lw.until), lw.years).replace(/<[^>]+>/g, ""), a.note].filter(Boolean).map(esc).join("<br>")}</td></tr>`; }).join("");
+  const meet = S.meet.map(m => `<tr><th>${m.date ? fmt(m.date) : ""}</th><td>${esc(meetTitle(m))}${m.place ? `<br>📍 ${esc(m.place)}` : ""}${m.notes ? `<br>📝 ${esc(m.notes)}` : ""}</td></tr>`).join("");
+  const pts = S.pts.map(p => `<li>${p.raised ? "✓" : "○"} ${esc(p.text)}${p.answer ? ` — ${esc(p.answer)}` : ""}</li>`).join("");
+  const team = S.team.map(a => `<tr><th>${t("role_" + a.role)}</th><td>${esc(a.name)}${a.phone ? `<br>${esc(a.phone)}` : ""}${a.email ? `<br>${esc(a.email)}` : ""}</td></tr>`).join("");
+  const el = document.createElement("section");
+  el.id = "print";
+  el.innerHTML = `<h1>🏡 ${esc(h.name || "Home Sweet Home")}</h1><p class="pm">${t("bk_printed", fmt(day0()))} · Home Sweet Home ${VERSION}</p>
+    ${sec("🏡 " + t("home_title"), homeT && `<table>${homeT}</table>`)}
+    ${sec("🗺️ " + t("q_title"), quest)}
+    ${sec("📅 " + t("next12"), dates && `<table>${dates}</table>`)}
+    ${sec("🎒 " + t("inv_tab_items"), appl && `<table>${appl}</table>`)}
+    ${sec("🗳️ " + t("meet_title"), (meet && `<table>${meet}</table>`) + (pts && `<h3>✋ ${t("pts_title")}</h3><ul>${pts}</ul>`))}
+    ${sec("🤝 " + t("inv_tab_team"), team && `<table>${team}</table>`)}
+    <p class="pm">${t("footer")}</p>`;
+  document.getElementById("print")?.remove();
+  document.body.append(el);
+  addEventListener("afterprint", () => el.remove(), { once: true });
+  print();
 }
 
 // ---------- condo meetings (assemblées de copropriétaires) ----------
@@ -424,6 +464,7 @@ function chrome() {
     <p class="alphanote">${t("alpha_note")}</p>
     <p>${t("footer")}</p><p><a href="privacy.html">${t("privacy_link")}</a></p><p class="ver">Home Sweet Home ${VERSION}</p><p>${t("copyright")}</p>`;
   const td = $("#tipD"); td.ontoggle = () => { tipOpen = td.open; };
+  const bd = $("#bkD"); if (bd) bd.ontoggle = () => { bkOpen = bd.open; };
 }
 // Tester reports go to the Jotform "Home Sweet Home — rapports / reports" form.
 // Only the app version, language, screen size and browser are filled in: no personal data.
@@ -484,6 +525,22 @@ document.addEventListener("click", async ev => {
     const h = { ...(S.home || {}), name: v("name"), city: v("city"), purchase_date: v("purchase_date"), first_home: $("#h_first_home").checked,
       mortgage_lender: v("mortgage_lender"), mortgage_renewal: v("mortgage_renewal"), insurance_company: v("insurance_company"), insurance_renewal: v("insurance_renewal") };
     await guard(async () => { S.home = await store.saveHome(h); draw(); $("#msg").textContent = t("saved"); });
+    return;
+  }
+  // back up / restore / print (HSH-70)
+  if (el.id === "bkSave") { download(makeBackup(S, VERSION), `home-sweet-home-${iso(day0())}.json`); flash = t("bk_saved"); bkOpen = true; draw(); return; }
+  if (el.id === "bkPrint") { printSummary(); return; }
+  if (el.id === "bkLoad") { $("#bkFile").click(); return; }
+  if (el.id === "bkCancel") { pending = null; draw(); return; }
+  if (el.id === "bkGo") {
+    const d = pending; pending = null;
+    await guard(async () => {
+      await store.wipe(); S.home = null; S.appl = []; S.meet = []; S.pts = []; S.team = [];
+      if (d.home) mem.set("home", d.home);
+      for (const [k, v] of [["appl", d.appl], ["meet", d.meet], ["pts", d.pts], ["team", d.team]]) mem.set(k, v);
+      if (user) await moveLocalData(); // signed in: the copy goes into the account (and leaves the phone)
+      flash = t("bk_done"); bkOpen = false; await start();
+    });
     return;
   }
   // team (HSH-69)
@@ -564,7 +621,7 @@ document.addEventListener("click", async ev => {
     await guard(async () => {
       await store.wipe();
       const { error } = await sb.rpc("delete_my_account");
-      S.home = null; S.appl = []; S.meet = []; S.pts = [];
+      S.home = null; S.appl = []; S.meet = []; S.pts = []; S.team = [];
       if (error) { flash = t("close_acct_later"); draw(); return; }
       flash = t("close_acct_done"); await sb.auth.signOut(); // signing out redraws the app in trial mode
       if (user) { user = null; await start(); }
@@ -574,7 +631,7 @@ document.addEventListener("click", async ev => {
   if (el.dataset.mdel || el.dataset.pdel || el.id === "wipe") { // tap once: "Sure?" — tap again: delete
     if (!el.dataset.armed) { el.dataset.armed = "1"; el.textContent = t(el.id === "wipe" ? "wipe_sure" : "sure_delete"); el.classList.add("danger"); return; }
     if (el.id === "wipe") {
-      await guard(async () => { await store.wipe(); S.home = null; S.appl = []; S.meet = []; S.pts = []; draw(); $("#msg").textContent = t("wipe_done"); });
+      await guard(async () => { await store.wipe(); S.home = null; S.appl = []; S.meet = []; S.pts = []; S.team = []; draw(); $("#msg").textContent = t("wipe_done"); });
       return;
     }
     await guard(async () => {
@@ -585,6 +642,14 @@ document.addEventListener("click", async ev => {
       await reload();
     });
   }
+});
+// A backup file was picked: check it, then ask before replacing anything (HSH-70).
+document.addEventListener("change", async ev => {
+  if (ev.target.id !== "bkFile" || !ev.target.files?.[0]) return;
+  const d = readBackup(await ev.target.files[0].text().catch(() => ""));
+  bkOpen = true;
+  if (!d) { flash = t("bk_bad"); draw(); return; }
+  pending = d; draw(); $("#bkGo")?.focus();
 });
 // An answer typed next to a raised point is saved when you leave the box.
 document.addEventListener("change", async ev => {
