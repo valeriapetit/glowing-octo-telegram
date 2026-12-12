@@ -381,6 +381,7 @@ h2.qh{font-size:22px;margin-top:12px}
 .fiche .fh b{font-size:19px}.fiche .fh>div{min-width:0}.fiche .chip{display:inline-block;margin-top:6px;white-space:normal}
 .facts{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin:10px 0;font-size:15px;align-items:baseline}
 .facts dt{color:var(--mut);min-width:0}.facts dd{margin:0;font-weight:600;white-space:nowrap;text-align:right}
+.fiche .facts{grid-template-columns:auto minmax(0,1fr)}.fiche .facts dd{white-space:normal;overflow-wrap:anywhere}
 @media (max-width:340px){.inv{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){.slot.soon{animation:none;box-shadow:0 0 12px 1px color-mix(in srgb,var(--warn) 25%,transparent)}.slot{transition:none}}
 .fiche{scroll-margin-bottom:calc(104px + env(safe-area-inset-bottom))}
@@ -480,3 +481,6 @@ details.lex>summary::-webkit-details-marker{display:none}
 details.lex>summary .mut{font-weight:400;font-size:14px}
 details.lex h4{margin:14px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
 details.lex dl{margin:0}details.lex dt{font-weight:650;margin-top:10px}details.lex dd{margin:2px 0 0;color:var(--ink);opacity:.85;line-height:1.4}
+/* ---------- 0.20 small phones: tab labels and team card never spill ---------- */
+nav button{min-width:0}
+@media (max-width:360px){nav{padding:4px}nav button{font-size:10px;letter-spacing:-.2px}nav button .i{font-size:20px}}
