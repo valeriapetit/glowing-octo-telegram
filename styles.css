@@ -447,3 +447,36 @@ footer .alphanote b{color:var(--ink)}
 .ev .icsb{font-size:15px}
 .icsall{margin:0;padding:0 16px 10px}
 .qcal{margin-top:10px}.qcal .row2{gap:10px}.qcal label{flex:1;min-width:0}.qcal input{width:100%;box-sizing:border-box}
+
+/* ---------- 0.19 a readable map (HSH-74): fewer, bigger, darker labels; drawings step back ---------- */
+.map .grid{opacity:.35}
+.map .mk path{opacity:.38}.map .mk .water{opacity:.3}
+.map .lbl{font-size:13.5px;font-weight:650;fill:var(--ink);opacity:.72;stroke-width:6}
+.map .lbl.done{opacity:.9}
+.map .lbl.next{font-size:15px;font-weight:750;opacity:1;fill:var(--acc)}
+.map .lbl.boss{font-size:14px;opacity:1}
+.map .lbl.fogt{font-style:normal;font-size:12.5px;fill:var(--ink);opacity:.6}
+.map .nd .num{font-size:12.5px}
+.map .nd.todo circle{stroke:color-mix(in srgb,var(--ink) 30%,var(--line))}
+.map .nd.todo .num{fill:var(--ink);opacity:.65}
+.map .nd.boss circle{stroke:var(--warn)}
+
+/* ---------- 0.19 "⋯ Plus" on the quest card (HSH-75) ---------- */
+.qplus{margin-top:6px;text-align:center}
+.qplus>summary{display:inline-block;list-style:none;cursor:pointer;color:var(--acc);font-weight:600;font-size:15px;padding:8px 14px;min-height:28px;border-radius:999px}
+.qplus>summary::-webkit-details-marker{display:none}
+.qplus>summary:active{background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.qplus[open]>summary{color:var(--mut)}
+.qplus .mglink{display:block;margin:4px auto}
+.qplus .qcal{text-align:left}
+
+/* ---------- 0.19 the one-time "keep a copy?" line (HSH-76) ---------- */
+.nudge{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 10px;padding:10px 14px;border-radius:16px;background:var(--card);font-size:15px;color:var(--ink)}
+.nudge .nx{margin-left:auto;color:var(--mut);min-width:32px;min-height:32px}
+
+/* ---------- 0.19 lexicon (HSH-77) ---------- */
+details.lex>summary{display:flex;flex-direction:column;gap:2px;cursor:pointer;list-style:none;font-weight:650}
+details.lex>summary::-webkit-details-marker{display:none}
+details.lex>summary .mut{font-weight:400;font-size:14px}
+details.lex h4{margin:14px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+details.lex dl{margin:0}details.lex dt{font-weight:650;margin-top:10px}details.lex dd{margin:2px 0 0;color:var(--ink);opacity:.85;line-height:1.4}

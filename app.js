@@ -11,7 +11,7 @@ import { downloadIcs } from "./ics.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.18";
+const VERSION = "alpha 0.19";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -445,6 +445,8 @@ function viewSrc() {
   const gtk = [["gtk_condo", "condo-rules"], ["gtk_warranty", "appliance-warranty"], ["gtk_rates", "boc-dates"]].map(([k, s]) =>
     `<div class="c">${t(k)}<div class="src">${sourceLine([s])}</div></div>`).join("");
   return `<h2>📚 ${t("src_title")}</h2><p class="mut">${t("src_sub")}</p>
+    <details class="c lex" id="lex"><summary><span>📖 ${t("lex_title")}</span><span class="mut">${t("lex_sub")}</span></summary>
+      ${[["lex_game", "lex_g"], ["lex_condo", "lex_c"]].map(([h, k]) => `<h4>${t(h)}</h4><dl>${t(k).map(([w, d]) => `<dt>${esc(w)}</dt><dd>${esc(d)}</dd>`).join("")}</dl>`).join("")}</details>
     <h3>💡 ${t("good_to_know")}</h3>${gtk}
     <h3>${t("src_home")}</h3>${block("home")}<h3>${t("src_law")}</h3>${block("law")}`;
 }
@@ -465,7 +467,10 @@ function chrome() {
   document.documentElement.lang = lang;
   $("#tagline").textContent = t("tagline");
   $("#lang").textContent = lang === "fr" ? "EN" : "FR";
-  $("#foot").innerHTML = `${local() ? `<p class="trialine">${t(HAS_BACKEND ? "trial_short" : "demo")}${HAS_BACKEND ? ` <button class="link" data-go="home">${t("trial_save")}</button>` : ""}</p>` : ""}
+  // HSH-76: trial mode only, once a few things are entered: one quiet "keep a copy?" line, until used or closed.
+  const entries = S.appl.length + S.meet.length + S.pts.length + S.team.length + (S.home && (S.home.name || S.home.city || S.home.purchase_date || S.home.mortgage_renewal || S.home.insurance_renewal) ? 1 : 0);
+  const nudge = local() && entries >= 3 && !mem.get("bkNudge", false);
+  $("#foot").innerHTML = `${nudge ? `<p class="nudge">💾 ${t("bk_nudge")} <button class="link" id="nudgeGo" type="button">${t("bk_nudge_go")}</button><button class="link nx" id="nudgeX" type="button" aria-label="${esc(t("close"))}">✕</button></p>` : ""}${local() ? `<p class="trialine">${t(HAS_BACKEND ? "trial_short" : "demo")}${HAS_BACKEND ? ` <button class="link" data-go="home">${t("trial_save")}</button>` : ""}</p>` : ""}
     ${user ? `<div>${esc(t("signed_in_as", user.email))} · <button class="link" id="signout">${t("signout")}</button></div>` : ""}
     <details class="install tipd keep" id="tipD" ${tipOpen ? "open" : ""}><summary>🫙 ${t("tip_title")}</summary>${tipBlock(t, lang)}</details>
     ${installBlock()}
@@ -554,7 +559,10 @@ document.addEventListener("click", async ev => {
     el.textContent = "✓ " + t("ics_done");
     return;
   }
-  // back up / restore / print (HSH-70)
+  // back up / restore / print (HSH-70), and its one-time nudge (HSH-76)
+  if (el.id === "nudgeX") { mem.set("bkNudge", true); chrome(); return; }
+  if (el.id === "nudgeGo") { mem.set("bkNudge", true); tab = "home"; bkOpen = true; draw(); $("#bkD")?.scrollIntoView({ block: "center" }); $("#bkSave")?.focus({ preventScroll: true }); return; }
+  if (el.id === "bkSave") { mem.set("bkNudge", true); }
   if (el.id === "bkSave") { download(makeBackup(S, VERSION), `home-sweet-home-${iso(day0())}.json`); flash = t("bk_saved"); bkOpen = true; draw(); return; }
   if (el.id === "bkPrint") { printSummary(); return; }
   if (el.id === "bkLoad") { $("#bkFile").click(); return; }

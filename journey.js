@@ -31,7 +31,7 @@ const PTS = [[48, 262], [150, 268], [262, 242], [238, 178], [128, 170], [62, 118
 const up = y0 => `transform="translate(0 ${Y(y0) - y0})"`; // move a sketch drawn at y0 to its squeezed spot
 // Where Clé stands: just above the zone; at the Door, beside it so the building stays visible.
 const TOK = PTS.map(([x, y], i) => i === 6 ? [x - 34, y - 8] : i === 2 ? [x + 27, y - 4] : [x, y - 24]);
-let shownAt = null, listOpen = false, drawnOnce = false; // where Clé stood the last time the map was drawn, so it can walk to the new spot
+let shownAt = null, listOpen = false, drawnOnce = false, plusOpen = false; // where Clé stood the last time the map was drawn, so it can walk to the new spot
 
 // A smooth path through the points (Catmull-Rom turned into curves), one piece per segment.
 function seg(i) {
@@ -57,8 +57,8 @@ function mapSvg(t, n) {
   const ready = n === STEPS.length;
   const nodes = STEPS.map((s, i) => {
     const [x, y] = PTS[i], st = i < n ? "done" : i === n ? "next" : "todo";
-    return `<g class="nd ${st}" transform="translate(${x} ${y})"><circle r="12"/>${st === "done" ? CHECK : `<text class="num" y="4">${i + 1}</text>`}</g>
-      <text class="lbl ${st}" x="${Math.max(40, Math.min(300, x))}" y="${y + 24}">${t("zone_" + s)}</text>`;
+    return `<g class="nd ${st}" transform="translate(${x} ${y})"><circle r="13"/>${st === "done" ? CHECK : `<text class="num" y="4.5">${i + 1}</text>`}</g>
+      <text class="lbl ${st}" x="${Math.max(36, Math.min(304, x))}" y="${y + 28}">${t("mz_" + s)}</text>`; // HSH-74: short, bigger labels; the full zone name is on the card
   }).join("");
   // HSH-67: the finished road draws itself: all of it the first time the map opens, then only the new stretch, in step with Clé.
   const fresh = i => shownAt !== null && i >= shownAt && i < n;
@@ -70,10 +70,10 @@ function mapSvg(t, n) {
       <pattern id="mf" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V10" class="fogl2"/></pattern></defs>
     <rect y="-${TOP}" width="340" height="${H + TOP}" fill="url(#mg)"/>${MARKS}${segs}${BOSS}
     <g class="nd boss ${ready ? "next" : "todo"}" transform="translate(${bx} ${by})"><circle r="14"/><path d="M0-5a3 3 0 1 1 0.01 0M0-2v6" class="kh"/></g>
-    <text class="lbl boss" x="${bx + 8}" y="${by + 28}">${t("zone_boss")}</text>
+    <text class="lbl boss" x="${bx}" y="${by + 32}">${t("mz_boss")}</text>
     ${FOG}<rect x="208" y="${Y(16)}" width="128" height="68" rx="28" fill="url(#mf)" class="fogp"/>
     <g class="lockz" transform="translate(${fx} ${fy + 2})"><rect x="-8" y="-2" width="16" height="12" rx="3"/><path d="M-5-2v-4a5 5 0 0 1 10 0v4"/></g>
-    <text class="lbl fogt" x="${fx}" y="${fy + 36}">${t("zone_fog")}</text>
+    <text class="lbl fogt" x="${fx}" y="${fy + 36}">${t("mz_fog")}</text>
     ${nodes}
     <g class="token" data-at="${n}" style="transform:translate(${TOK[shownAt ?? n][0]}px,${TOK[shownAt ?? n][1]}px)">
       <path d="M0 11v8" class="stem"/><circle r="11" class="head"/><circle cx="-4" cy="-1" r="2.2" class="eye"/><circle cx="4" cy="-1" r="2.2" class="eye"/><path d="M-4 4q4 3 8 0" class="eye"/></g>
@@ -89,11 +89,16 @@ export function viewJourney({ t, esc, home, team = [] }) {
   const quest = next
     ? `<div class="c questc"><span class="kick">📍 ${t("zone_" + next)}</span><b>${t("step_" + next)}</b>
         <button class="p wide" id="nextStep" data-step="${next}">${t("q_done_btn", XP)}</button>
-        ${next === "preapproval" || next === "financing" ? `<button class="link mglink" id="mortGuide" type="button">🏦 ${t("mg_title")}${t("qmark")}</button>` : ""}
-        ${APPT.includes(next) ? `<button class="link mglink" id="qCal" type="button" aria-controls="qcalRow">📅 ${t("ics_appt")}</button>
-          <div class="qcal" id="qcalRow" hidden><div class="row2"><label>${t("ics_date")}<input type="date" id="qc_date"></label><label>${t("ics_time")}<input type="time" id="qc_time"></label></div>
-          <button class="ghost wide" id="qcGo" data-qstep="${next}" type="button">📅 ${t("ics_add")}</button></div>` : ""}
-        ${MEET_AT[next] && !team.some(a => a.role === MEET_AT[next]) ? `<button class="link mglink" data-team-role="${MEET_AT[next]}" type="button">🤝 ${t("q_team", t("role_" + MEET_AT[next]))}</button>` : ""}</div>`
+        ${(() => { // HSH-75: the extras fold into one quiet "⋯ Plus" row, so the card keeps one main action
+          const extra = [
+            next === "preapproval" || next === "financing" ? `<button class="link mglink" id="mortGuide" type="button">🏦 ${t("mg_title")}${t("qmark")}</button>` : "",
+            APPT.includes(next) ? `<button class="link mglink" id="qCal" type="button" aria-controls="qcalRow">📅 ${t("ics_appt")}</button>
+              <div class="qcal" id="qcalRow" hidden><div class="row2"><label>${t("ics_date")}<input type="date" id="qc_date"></label><label>${t("ics_time")}<input type="time" id="qc_time"></label></div>
+              <button class="ghost wide" id="qcGo" data-qstep="${next}" type="button">📅 ${t("ics_add")}</button></div>` : "",
+            MEET_AT[next] && !team.some(a => a.role === MEET_AT[next]) ? `<button class="link mglink" data-team-role="${MEET_AT[next]}" type="button">🤝 ${t("q_team", t("role_" + MEET_AT[next]))}</button>` : "",
+          ].filter(Boolean);
+          return extra.length ? `<details class="qplus" ${plusOpen ? "open" : ""}><summary>⋯ ${t("q_plus")}</summary>${extra.join("")}</details>` : "";
+        })()}</div>`
     : `<div class="c questc ready"><span class="kick">${t("zone_boss")}</span><b>${t("q_boss_ready")}</b>
         <button class="p wide" id="toBoss">${t("q_boss_btn")}</button></div>`;
   // HSH-68: one main action (the quest card). Getting the keys early, and the peek, sit one tap away.
@@ -117,6 +122,8 @@ export function viewJourney({ t, esc, home, team = [] }) {
 export function afterJourney() {
   const list = document.querySelector(".qlist");
   if (list) list.ontoggle = () => { listOpen = list.open; };
+  const plus = document.querySelector(".qplus");
+  if (plus) plus.ontoggle = () => { plusOpen = plus.open; };
   const tok = document.querySelector(".map .token");
   if (!tok) { shownAt = null; return; }
   const to = +tok.dataset.at;
