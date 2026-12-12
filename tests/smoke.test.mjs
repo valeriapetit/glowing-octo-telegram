@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.09/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.10/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.09");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.10");
   assert.deepEqual(errors, []);
 });
 
@@ -240,5 +240,24 @@ test("the peek follows the finger: a pause snaps it back, a flick closes it; the
   await page.click("#gotKeys"); await page.waitForTimeout(200);
   await page.mouse.click(20, 20); await page.waitForTimeout(60);
   assert.equal(await page.locator("#unlockGo").evaluate(b => getComputedStyle(b.closest(".go")).opacity), "1", "one tap shows the end right away");
+  assert.deepEqual(errors, []);
+});
+
+test("mortgage guide: three ways in, broker vs. MCAP, lender pages as sources, no rates", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  const { page, errors } = await phone();
+  await page.click("[data-stage=buying]");
+  await page.click("#mortGuide");
+  const txt = await page.textContent("dialog.sheet");
+  for (const want of [/banques et les caisses/, /courtiers hypothécaires/, /passent par les courtiers/, /Courtier ou MCAP/, /Desjardins/, /First National/])
+    assert.match(txt, want);
+  assert.doesNotMatch(txt, /\d+[,.]\d+\s?%|meilleur/i, "no rates, no 'best'");
+  assert.equal(await page.locator('dialog.sheet a[href^="https://www.mcap.com/"]').count(), 1);
+  await page.click("#peekClose");
+  await page.waitForSelector("dialog.sheet", { state: "detached" });
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "mortGuide", "focus goes back to the link");
+  await page.click("#nextStep");
+  assert.equal(await page.locator(".questc #mortGuide").count(), 0, "only on the money steps");
+  await page.click("[data-go=home]");
+  assert.equal(await page.locator("fieldset #mortGuide").count(), 1, "also next to the mortgage in My home");
   assert.deepEqual(errors, []);
 });

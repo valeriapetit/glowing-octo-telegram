@@ -54,6 +54,13 @@ export const SOURCES = [
   { id: "condolegal", category: "home", topic_fr: "Droit de la copropriété : une bonne référence", topic_en: "Condo law: a good reference",
     title: "condolegal.com", url: "https://www.condolegal.com/",
     owner: "CondoLegal", lang: null, page_updated: null, official: false },
+  // Mortgage guide (HSH-64): lenders' own pages, read on 2026-12-12.
+  { id: "mcap-brokers", category: "home", topic_fr: "MCAP prête par l'entremise des courtiers", topic_en: "MCAP lends through brokers",
+    title: "Why work with MCAP", url: "https://www.mcap.com/residential-mortgages/for-brokers/why-work-with-mcap",
+    owner: "MCAP", lang: null, page_updated: null, last_checked: "2026-12-12", official: false },
+  { id: "firstnational-brokers", category: "home", topic_fr: "First National et les courtiers", topic_en: "First National and brokers",
+    title: "Working with a mortgage broker", url: "https://www.firstnational.ca/residential/about/working-with-a-mortgage-broker",
+    owner: "First National", lang: null, page_updated: null, last_checked: "2026-12-12", official: false },
   // The three places where law changes show up first (for the later weekly check).
   { id: "law-legisquebec", category: "law", topic_fr: "Texte des lois à jour", topic_en: "Current law text",
     title: "LégisQuébec, Quoi de neuf", url: "https://legisquebec.gouv.qc.ca/en/content/neuf",
