@@ -442,3 +442,8 @@ footer .alphanote b{color:var(--ink)}
   #print th{width:34%;font-weight:600}#print tr{break-inside:avoid}#print ul{padding-left:0;list-style:none;margin:0}#print li{margin:2pt 0}
   #print .pm{color:#555;font-size:10pt;margin:0 0 8pt}
 }
+
+/* ---------- 0.17 add to calendar (HSH-71) ---------- */
+.ev .icsb{font-size:15px}
+.icsall{margin:0;padding:0 16px 10px}
+.qcal{margin-top:10px}.qcal .row2{gap:10px}.qcal label{flex:1;min-width:0}.qcal input{width:100%;box-sizing:border-box}

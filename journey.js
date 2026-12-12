@@ -2,6 +2,7 @@
 // a fogged maintenance area you can peek into, and the unlock moment.
 // Shown on the Calendar only for people who said they don't have their keys yet.
 import { MEET_AT } from "./team.js";
+const APPT = ["preapproval", "inspection", "notary"]; // steps that are an appointment: they can go in your calendar, with a time
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const STEPS = ["preapproval", "visits", "offer", "inspection", "financing", "notary"];
@@ -89,6 +90,9 @@ export function viewJourney({ t, esc, home, team = [] }) {
     ? `<div class="c questc"><span class="kick">📍 ${t("zone_" + next)}</span><b>${t("step_" + next)}</b>
         <button class="p wide" id="nextStep" data-step="${next}">${t("q_done_btn", XP)}</button>
         ${next === "preapproval" || next === "financing" ? `<button class="link mglink" id="mortGuide" type="button">🏦 ${t("mg_title")}${t("qmark")}</button>` : ""}
+        ${APPT.includes(next) ? `<button class="link mglink" id="qCal" type="button" aria-controls="qcalRow">📅 ${t("ics_appt")}</button>
+          <div class="qcal" id="qcalRow" hidden><div class="row2"><label>${t("ics_date")}<input type="date" id="qc_date"></label><label>${t("ics_time")}<input type="time" id="qc_time"></label></div>
+          <button class="ghost wide" id="qcGo" data-qstep="${next}" type="button">📅 ${t("ics_add")}</button></div>` : ""}
         ${MEET_AT[next] && !team.some(a => a.role === MEET_AT[next]) ? `<button class="link mglink" data-team-role="${MEET_AT[next]}" type="button">🤝 ${t("q_team", t("role_" + MEET_AT[next]))}</button>` : ""}</div>`
     : `<div class="c questc ready"><span class="kick">${t("zone_boss")}</span><b>${t("q_boss_ready")}</b>
         <button class="p wide" id="toBoss">${t("q_boss_btn")}</button></div>`;

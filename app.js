@@ -5,12 +5,13 @@ import { CONFIG } from "./config.js";
 import { tipBlock, tipClick, tipInput, watchThanks } from "./tipjar.js";
 import { STEPS, keysQuestion, viewJourney, openPeek, playUnlock, afterJourney, celebrate, openMortgageGuide } from "./journey.js";
 import { icon, coverage, leftText, pickDefault } from "./inventory.js";
-import { ROLES, character, slots } from "./team.js";
+import { ROLES, character, slots, MEET_AT } from "./team.js";
 import { makeBackup, readBackup, download } from "./backup.js";
+import { downloadIcs } from "./ics.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.16";
+const VERSION = "alpha 0.17";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -197,7 +198,7 @@ function buildCalendar() {
   }
   for (const m of S.meet) if (m.date) {
     const open = openPoints().length;
-    add({ date: parse(m.date), icon: "🗳️", title: meetTitle(m), lead: 10, meet: true, open, sources: ["condo-rules"],
+    add({ date: parse(m.date), icon: "🗳️", title: meetTitle(m), lead: 10, meet: true, open, sources: ["condo-rules"], time: m.time, place: m.place,
       nudge: daysFrom(parse(m.date)) > 2 ? t("meet_nudge_far", open) : t("meet_nudge_near", open) });
   }
   for (const a of S.appl) if (a.warranty_end)
@@ -216,12 +217,18 @@ function sourceLine(ids) {
 }
 const whenText = e => e.n === 0 ? t("today") : e.n < 0 ? t("ago_days", -e.n) : t("in_days", e.n);
 const dateText = e => (e.approx ? t("around") + " " : "") + fmt(e.date);
+// Add to calendar (HSH-71): a date card, a meeting, every upcoming date, or a quest appointment, as an .ics file.
+const icsKey = e => `${iso(e.date)}|${e.title}`;
+const icsName = s => (s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "date") + ".ics";
+const icsOf = e => ({ title: e.title, date: e.date, time: e.time, minutes: e.meet ? 120 : 60, location: e.place,
+  description: [e.approx ? t("ics_approx") : "", e.nudge, ...(e.list || []).map(i => "• " + i), "— Home Sweet Home"].filter(Boolean).join("\n") });
 function eventCard(e, big) {
   return `<div class="ev"><div class="ic">${e.icon}</div><div class="bd">
     <b>${esc(e.title)}</b>
     <div class="when">${dateText(e)} ${big ? `<span class="chip ${e.n <= 14 ? "w" : ""}">${whenText(e)}</span>` : ""}</div>
     ${big ? `<div>${esc(e.nudge)}</div>${e.list ? `<ul class="chk">${e.list.map(i => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}` : ""}
     ${big && e.meet ? `<p><button class="link" data-go="meet">${t("meet_open")}</button></p>` : ""}
+    ${big && e.n >= 0 ? `<p><button class="link icsb" data-ics="${esc(icsKey(e))}" type="button">📅 ${t("ics_add")}</button></p>` : ""}
     ${big ? `<div class="src">${sourceLine(e.sources)}</div>` : ""}
   </div></div>`;
 }
@@ -247,6 +254,7 @@ function viewCal() {
     ${soon.length ? card(soon[0]) : `<p class="mut">${t("nothing_now")}</p>`}
     ${soon.length > 1 ? `<details class="more"><summary>${t("more_now", soon.length - 1)}</summary>${soon.slice(1).map(card).join("")}</details>` : ""}
     <details class="c year"><summary><span>📅 ${t("next12")}</span><span class="mut">${t("n_dates", later.length)}</span></summary>
+    <p class="icsall"><button class="link" id="icsAll" type="button">📅 ${t("ics_all")}</button></p>
     ${Object.entries(months).map(([m, es]) => `<details class="month"><summary><span>${m.charAt(0).toUpperCase() + m.slice(1)}</span><span class="mut">${es.map(e => e.icon).join(" ")}</span></summary>
       ${es.map(e => `<div class="row">${eventCard(e, true)}</div>`).join("")}</details>`).join("")}</details>`;
 }
@@ -395,6 +403,7 @@ function viewMeet() {
     ${x.place ? `<div>📍 ${esc(x.place)}</div>` : ""}
     ${x.notes ? `<div class="mut">📝 ${esc(x.notes)}</div>` : isPast ? `<div class="mut">${t("meet_after")}</div>` : ""}
     ${raisedAt(x.id)}
+    ${!isPast && x.date ? `<button class="link" data-icsm="${esc(x.id)}" type="button">📅 ${t("ics_add")}</button>` : ""}
     <button class="link" data-medit="${esc(x.id)}">${isPast && !x.notes ? t("meet_add_notes") : t("edit")}</button><button class="link" data-mdel="${esc(x.id)}">${t("del")}</button></div>`;
   const open = openPoints();
   const used = new Set(S.pts.map(p => p.text));
@@ -525,6 +534,24 @@ document.addEventListener("click", async ev => {
     const h = { ...(S.home || {}), name: v("name"), city: v("city"), purchase_date: v("purchase_date"), first_home: $("#h_first_home").checked,
       mortgage_lender: v("mortgage_lender"), mortgage_renewal: v("mortgage_renewal"), insurance_company: v("insurance_company"), insurance_renewal: v("insurance_renewal") };
     await guard(async () => { S.home = await store.saveHome(h); draw(); $("#msg").textContent = t("saved"); });
+    return;
+  }
+  // add to calendar (HSH-71)
+  if (el.dataset.ics) { const e = buildCalendar().find(x => icsKey(x) === el.dataset.ics); if (e) { downloadIcs([icsOf(e)], icsName(e.title)); el.textContent = "✓ " + t("ics_done"); } return; }
+  if (el.id === "icsAll") { downloadIcs(buildCalendar().filter(e => e.n >= 0).map(icsOf), "home-sweet-home.ics"); el.textContent = "✓ " + t("ics_done"); return; }
+  if (el.dataset.icsm) {
+    const m = S.meet.find(x => x.id === el.dataset.icsm);
+    if (m) { downloadIcs([{ title: meetTitle(m).replace(/ · .*$/, ""), date: parse(m.date), time: m.time, minutes: 120, location: m.place, description: m.notes || t("meet_sub") }], icsName(t("meet_annual"))); el.textContent = "✓ " + t("ics_done"); }
+    return;
+  }
+  if (el.id === "qCal") { const r = $("#qcalRow"); r.hidden = !r.hidden; if (!r.hidden) $("#qc_date").focus(); return; }
+  if (el.id === "qcGo") {
+    const date = $("#qc_date").value, time = $("#qc_time").value, s = el.dataset.qstep;
+    if (!date) { $("#qc_date").focus(); return; }
+    const pro = S.team.find(a => a.role === MEET_AT[s]);
+    downloadIcs([{ title: t("step_" + s) + (pro ? ` · ${pro.name}` : ""), date: parse(date), time, minutes: s === "notary" ? 120 : 90,
+      description: [pro?.phone, pro?.email, "— Home Sweet Home"].filter(Boolean).join("\n") }], icsName(t("step_" + s)));
+    el.textContent = "✓ " + t("ics_done");
     return;
   }
   // back up / restore / print (HSH-70)
