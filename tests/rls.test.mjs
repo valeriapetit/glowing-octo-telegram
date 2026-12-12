@@ -53,6 +53,16 @@ test("meetings and points to raise are private too", async () => {
   assert.equal((await as(A, "select meeting_id from meeting_points")).rows[0].meeting_id, null, "deleting a meeting keeps its points");
 });
 
+test("my team (associates) is private, and only known roles are allowed", async () => {
+  assert.ok((await as("anon", "select * from associates")).error);
+  assert.ok(!(await as(A, `insert into associates(user_id, role, name, phone) values ('${A}', 'inspector', 'Julie', '514 555-0101')`)).error);
+  assert.ok((await as(B, `insert into associates(user_id, role, name) values ('${A}', 'notary', 'x')`)).error, "B can't add to A's team");
+  assert.deepEqual((await as(B, "select * from associates")).rows, [], "B can't see A's team");
+  assert.equal((await as(B, "update associates set name = 'x' returning id")).rows.length, 0);
+  assert.ok((await as(A, `insert into associates(user_id, role, name) values ('${A}', 'spy', 'x')`)).error, "unknown role refused");
+  assert.ok((await as(A, `insert into associates(user_id, role, name) values ('${A}', 'notary', '')`)).error, "a name is needed");
+});
+
 test("close my account: only my own account goes, with all my data; nobody signed out can run it", async () => {
   assert.ok((await as("anon", "select public.delete_my_account()")).error, "the public key alone can't call it");
   await as(A, "insert into homes (user_id, city) values ('" + A + "', 'montreal')");

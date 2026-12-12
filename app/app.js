@@ -5,10 +5,11 @@ import { CONFIG } from "./config.js";
 import { tipBlock, tipClick, tipInput, watchThanks } from "./tipjar.js";
 import { STEPS, keysQuestion, viewJourney, openPeek, playUnlock, afterJourney, celebrate, openMortgageGuide } from "./journey.js";
 import { icon, coverage, leftText, pickDefault } from "./inventory.js";
+import { ROLES, character, slots } from "./team.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.13";
+const VERSION = "alpha 0.14";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -35,7 +36,7 @@ const fmt = d => { const s = (typeof d === "string" ? parse(d) : d).toLocaleDate
 const fmtShort = d => d.toLocaleDateString(loc(), { day: "numeric", month: "short" });
 
 // ---------- data: Supabase when configured, this device when in demo mode ----------
-let sb = null, user = null;
+let sb = null, user = null, teamOff = false;
 const local = () => !user; // not signed in: data lives on this device only
 // The sign-in library is only downloaded when it's needed: coming back from Google,
 // already signed in on this phone, or tapping "Continue with Google". Trial visitors load nothing extra.
@@ -76,16 +77,17 @@ async function signInWithGoogle(btn) {
 }
 // First sign-in on a phone that was used in trial mode: move what's there into the new account, so nothing is typed twice.
 async function moveLocalData() {
-  const h = mem.get("home", null), appl = mem.get("appl", []), meet = mem.get("meet", []), pts = mem.get("pts", []);
-  if (!h && !appl.length && !meet.length && !pts.length) return;
-  if (S.home || S.appl.length || S.meet.length || S.pts.length) return; // the account already has data: leave both alone
+  const h = mem.get("home", null), appl = mem.get("appl", []), meet = mem.get("meet", []), pts = mem.get("pts", []), team = mem.get("team", []);
+  if (!h && !appl.length && !meet.length && !pts.length && !team.length) return;
+  if (S.home || S.appl.length || S.meet.length || S.pts.length || S.team.length) return; // the account already has data: leave both alone
   const clean = ({ id, user_id, created_at, ...r }) => ({ ...r, user_id: user.id });
   if (h) ok(await sb.from("homes").upsert(clean(h), { onConflict: "user_id" }));
   if (appl.length) ok(await sb.from("appliances").insert(appl.map(clean)));
   const ids = {};
   for (const m of meet) ids[m.id] = ok(await sb.from("meetings").insert(clean(m)).select("id").single()).id;
   if (pts.length) ok(await sb.from("meeting_points").insert(pts.map(p => ({ ...clean(p), meeting_id: ids[p.meeting_id] ?? null }))));
-  for (const k of ["home", "appl", "meet", "pts"]) localStorage.removeItem("hsh." + k);
+  if (team.length && !teamOff) ok(await sb.from("associates").insert(team.map(clean)));
+  for (const k of ["home", "appl", "meet", "pts", ...(teamOff ? [] : ["team"])]) localStorage.removeItem("hsh." + k);
   return true;
 }
 const ok = ({ data, error }) => { if (error) throw error; return data; };
@@ -118,9 +120,18 @@ const store = {
   points: () => rows("meeting_points", "pts", "created_at"),
   savePoint: p => saveRow("meeting_points", "pts", p),
   deletePoint: id => deleteRow("meeting_points", "pts", id),
+  // Your team (HSH-69). If the associates table isn't on the database yet, the team just stays empty for accounts.
+  async team() {
+    if (local()) return mem.get("team", []);
+    const r = await sb.from("associates").select("*").order("created_at");
+    teamOff = !!r.error; return r.error ? [] : r.data;
+  },
+  saveMate: a => saveRow("associates", "team", a),
+  deleteMate: id => deleteRow("associates", "team", id),
   // "Delete my data": everything this person saved (home, appliances, meetings, points).
   async wipe() {
-    if (local()) { for (const k of ["home", "appl", "meet", "pts"]) localStorage.removeItem("hsh." + k); return; }
+    if (local()) { for (const k of ["home", "appl", "meet", "pts", "team"]) localStorage.removeItem("hsh." + k); return; }
+    if (!teamOff) ok(await sb.from("associates").delete().eq("user_id", user.id));
     for (const tb of ["meeting_points", "meetings", "appliances", "homes"]) ok(await sb.from(tb).delete().eq("user_id", user.id));
   },
 };
@@ -146,7 +157,7 @@ async function deleteRow(table, key, id) {
 }
 
 // ---------- state ----------
-let tab = "cal", S = { home: null, appl: [], sources: [], yearly: [], meet: [], pts: [] }, editing = null, editMeet = null, ideasOpen = false, selAppl = null, flash = "", tipOpen = false;
+let tab = "cal", S = { home: null, appl: [], sources: [], yearly: [], meet: [], pts: [], team: [] }, editing = null, editMeet = null, ideasOpen = false, selAppl = null, flash = "", tipOpen = false, invView = "items", teamSel = null, teamEdit = false;
 const srcById = id => S.sources.find(s => s.id === id);
 
 function legalWarranty(a) {
@@ -218,7 +229,7 @@ const applName = a => a.name || (APPLIANCE_KINDS.find(k => k.id === a.kind) || {
 
 // ---------- screens ----------
 function viewCal() {
-  if (S.home?.stage === "buying") return viewJourney({ t, esc, home: S.home });
+  if (S.home?.stage === "buying") return viewJourney({ t, esc, home: S.home, team: S.team });
   const hello = `<h2>${t("hello")}</h2><p class="mut">${t("hello_sub")}</p>`;
   // A first visit: one question, nothing else (HSH-68). Once something is entered elsewhere, its dates show under the question.
   if (!S.home && !S.meet.length && !S.appl.length && !S.pts.length) return hello + keysQuestion(t);
@@ -261,7 +272,36 @@ function viewHome() {
       ${local() ? "" : `<p class="mut small">${t("close_acct_text")}</p><p><button class="ghost" id="closeAcct">${t("close_acct_btn")}</button></p>`}</details>`;
 }
 
+// Items | Team: two views of one inventory, so the team adds no new tab (HSH-69).
+const invTabs = () => `<div class="seg" role="tablist" aria-label="${esc(t("inv_title"))}">${["items", "team"].map(v =>
+  `<button role="tab" data-inv="${v}" aria-selected="${invView === v}" class="${invView === v ? "on" : ""}">${t("inv_tab_" + v)}${v === "team" && S.team.length ? ` <span class="mut">${S.team.length}</span>` : ""}</button>`).join("")}</div>`;
+function viewTeam() {
+  const sl = slots(S.team), key = x => x.a ? x.a.id : "role:" + x.role;
+  const cur = sl.find(x => key(x) === teamSel) || (teamSel ? null : sl.find(x => x.a)) || null;
+  const slot = x => { const on = cur && key(x) === key(cur);
+    return `<button class="slot mate ${x.a ? "" : "open"} ${on ? "on" : ""}" data-tsel="${esc(key(x))}" aria-pressed="${!!on}" aria-controls="tfiche">
+      <span class="ic">${character(x.role)}</span><span class="nm">${x.a ? esc(x.a.name) : "+ " + t("inv_add")}</span><span class="lf">${t("role_" + x.role)}</span></button>`; };
+  let fiche = `<p class="mut">${t("team_pick")}</p>`;
+  if (cur?.a && !teamEdit) {
+    const a = cur.a;
+    fiche = `<div class="c fiche" id="tfiche" aria-live="polite"><div class="fh"><span class="ic big">${character(a.role, 52)}</span><div><b>${esc(a.name)}</b><div class="mut">${t("role_" + a.role)}</div></div></div>
+      <dl class="facts"><dt>${t("team_phone")}</dt><dd>${a.phone ? `<a href="tel:${esc(a.phone.replace(/[^\d+]/g, ""))}">${esc(a.phone)}</a>` : "—"}</dd>
+        <dt>${t("team_email")}</dt><dd>${a.email ? `<a href="mailto:${esc(a.email)}">${esc(a.email)}</a>` : "—"}</dd></dl>
+      <button class="link" data-tedit="${esc(a.id)}">${t("edit")}</button><button class="link" data-tdel="${esc(a.id)}">${t("del")}</button></div>`;
+  } else if (cur) {
+    const a = cur.a || {};
+    fiche = `<div class="c fiche" id="tfiche"><div class="fh"><span class="ic big">${character(cur.role, 52)}</span><div><b>${t("role_" + cur.role)}</b><div class="mut">${t("team_hint")}</div></div></div>
+      <div class="fm"><label>${t("team_name")}<input id="t_name" maxlength="100" autocomplete="off" value="${esc(a.name ?? "")}"></label>
+        <label>${t("team_phone")} <span class="mut">${t("optional")}</span><input id="t_phone" type="tel" maxlength="40" autocomplete="off" value="${esc(a.phone ?? "")}"></label>
+        <label>${t("team_email")} <span class="mut">${t("optional")}</span><input id="t_email" type="email" maxlength="200" autocomplete="off" value="${esc(a.email ?? "")}"></label></div>
+      <p><button class="p" id="saveTeam" data-role="${cur.role}" ${a.id ? `data-id="${esc(a.id)}"` : ""}>${t("save")}</button>${a.id ? ` <button class="ghost" id="cancelTeam">${t("cancel")}</button>` : ""}</p></div>`;
+  }
+  return `<h2>🎒 ${t("inv_title")}</h2>${invTabs()}<p class="mut">${t("team_sub")}</p>
+    ${teamOff ? `<div class="c w">${t("team_off")}</div>` : ""}
+    <div class="inv team">${sl.map(slot).join("")}</div>${fiche}`;
+}
 function viewAppl() {
+  if (invView === "team") return viewTeam();
   const e = editing ? S.appl.find(a => a.id === editing) : null, a = e || {};
   const today = day0(), cov = x => coverage(x, legalWarranty(x), today);
   const sel = S.appl.find(x => x.id === selAppl) || (S.appl.length ? pickDefault(S.appl, cov) : null);
@@ -287,7 +327,7 @@ function viewAppl() {
   };
   const n = S.appl.length, nSoon = S.appl.filter(x => cov(x).state === "soon").length, nOk = S.appl.filter(x => ["ok", "soon"].includes(cov(x).state)).length;
   const ghosts = Math.max(0, (3 - ((n + 1) % 3)) % 3);
-  return `<h2>🎒 ${t("inv_title")}</h2><p class="mut">${t("appl_sub")}</p>
+  return `<h2>🎒 ${t("inv_title")}</h2>${invTabs()}<p class="mut">${t("appl_sub")}</p>
     ${n ? `<p class="invstats"><span>${t("inv_items", n)}</span><span>🛡️ ${t("inv_covered", nOk)}</span>${nSoon ? `<span class="w">✨ ${t("inv_soon", nSoon)}</span>` : ""}</p>` : ""}
     <div class="inv">${S.appl.map(slot).join("")}<button class="slot add" id="addSlot" type="button" aria-label="${esc(t("appl_add"))}"><span class="ic">+</span><span class="nm">${t("inv_add")}</span></button>${'<span class="slot ghost" aria-hidden="true"></span>'.repeat(ghosts)}</div>
     ${sel ? fiche(sel) : `<p class="mut">${t("appl_none")}</p>`}
@@ -444,6 +484,35 @@ document.addEventListener("click", async ev => {
     await guard(async () => { S.home = await store.saveHome(h); draw(); $("#msg").textContent = t("saved"); });
     return;
   }
+  // team (HSH-69)
+  if (el.dataset.inv) { invView = el.dataset.inv; teamEdit = false; draw(); return; }
+  if (el.dataset.teamRole) { tab = "appl"; invView = "team"; teamSel = "role:" + el.dataset.teamRole; teamEdit = false; draw(); scrollTo(0, 0); $("#t_name")?.focus(); return; }
+  if (el.dataset.tsel) {
+    teamSel = el.dataset.tsel; teamEdit = false; draw(); $(`[data-tsel="${el.dataset.tsel}"]`)?.focus({ preventScroll: true });
+    const f = $("#tfiche"), r = f?.getBoundingClientRect(), navTop = $("#nav")?.getBoundingClientRect().top ?? innerHeight;
+    if (r && r.top > navTop - 80) f.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
+    if (teamSel.startsWith("role:")) $("#t_name")?.focus({ preventScroll: true });
+    return;
+  }
+  if (el.dataset.tedit) { teamSel = el.dataset.tedit; teamEdit = true; draw(); $("#t_name")?.focus(); return; }
+  if (el.id === "cancelTeam") { teamEdit = false; draw(); return; }
+  if (el.id === "saveTeam") {
+    const v = id => $("#t_" + id).value.trim() || null;
+    if (!v("name")) { $("#t_name").focus(); return; }
+    const a = { role: el.dataset.role, name: v("name"), phone: v("phone"), email: v("email") };
+    if (el.dataset.id) a.id = el.dataset.id;
+    await guard(async () => {
+      const before = new Set(S.team.map(x => x.id));
+      await store.saveMate(a); S.team = await store.team(); teamEdit = false;
+      teamSel = a.id || S.team.find(x => !before.has(x.id))?.id || null; draw();
+    });
+    return;
+  }
+  if (el.dataset.tdel) {
+    if (!el.dataset.armed) { el.dataset.armed = "1"; el.textContent = t("sure_delete"); el.classList.add("danger"); return; }
+    await guard(async () => { await store.deleteMate(el.dataset.tdel); S.team = await store.team(); teamSel = null; draw(); });
+    return;
+  }
   if (el.id === "saveAppl") {
     const v = id => $("#a_" + id).value.trim() || null;
     const a = { kind: v("kind"), name: v("name"), bought: v("bought"), warranty_end: v("warranty_end"), note: v("note") };
@@ -542,7 +611,7 @@ async function guard(fn) {
 // ---------- start ----------
 async function start() {
   try {
-    const load = async () => { [S.sources, S.yearly, S.home, S.appl, S.meet, S.pts] = await Promise.all([store.sources(), store.yearly(), store.home(), store.appliances(), store.meetings(), store.points()]); };
+    const load = async () => { [S.sources, S.yearly, S.home, S.appl, S.meet, S.pts, S.team] = await Promise.all([store.sources(), store.yearly(), store.home(), store.appliances(), store.meetings(), store.points(), store.team()]); };
     await load();
     if (user && await moveLocalData()) await load();
   } catch (e) { console.error(e); $("#v").innerHTML = `<div class="c w">${t("load_error")}</div>`; chrome(); return; }

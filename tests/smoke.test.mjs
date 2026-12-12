@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.13/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.14/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.13");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.14");
   assert.deepEqual(errors, []);
 });
 
@@ -330,4 +330,22 @@ test("a calm first screen: one question, one main action, the rest one tap away"
   assert.equal(await page.isVisible("details.year details.month"), false, "the year is folded");
   await page.click("[data-go=src]");
   assert.match(await page.textContent("main"), /Bon à savoir/, "good-to-know facts live with the sources");
+});
+
+test("your team: the quest offers to add the pro you meet; they live in the inventory with a character", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  const { page, errors } = await phone();
+  await page.click("[data-stage=buying]");
+  await page.click("#nextStep"); // pre-approval done; next: visits, where you meet the realtor
+  await page.click("[data-team-role=realtor]");
+  assert.equal(await page.getAttribute("[data-inv=team]", "aria-selected"), "true", "lands on the team, in the inventory tab");
+  await page.fill("#t_name", "Marc Tremblay"); await page.fill("#t_phone", "514 555-0199");
+  await page.click("#saveTeam");
+  assert.match(await page.textContent("#tfiche"), /Marc Tremblay[\s\S]*Courtier·ère immobilier/);
+  assert.equal(await page.getAttribute("#tfiche a[href^=tel]", "href"), "tel:5145550199");
+  assert.equal(await page.locator(".slot.mate").count(), 8, "one slot per role");
+  await page.click("[data-go=cal]");
+  assert.equal(await page.locator("[data-team-role]").count(), 0, "once added, the quest stops asking");
+  await page.click("[data-go=appl]"); await page.click("[data-inv=items]");
+  assert.ok(await page.isVisible("#addSlot"), "items are one tap away");
+  assert.deepEqual(errors, []);
 });

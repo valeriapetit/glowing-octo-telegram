@@ -11,6 +11,7 @@ export function createClient() {
       upsert(r) { op = "upsert"; rows = [].concat(r); return b; },
       update() { return b; }, delete() { op = "delete"; return b; },
       then(res) {
+        if (!db[table]) { res({ data: null, error: { message: `relation "${table}" does not exist` } }); return; } // like a table not created yet
         let data = db[table];
         if (op === "insert" || op === "upsert") {
           data = rows.map(r => ({ ...r, id: "id" + ++n }));

@@ -1,6 +1,7 @@
 // The buying quest (HSH-61): steps toward your keys, the "I got my keys" final boss,
 // a fogged maintenance area you can peek into, and the unlock moment.
 // Shown on the Calendar only for people who said they don't have their keys yet.
+import { MEET_AT } from "./team.js";
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const STEPS = ["preapproval", "visits", "offer", "inspection", "financing", "notary"];
@@ -78,7 +79,7 @@ function mapSvg(t, n) {
   </svg>`;
 }
 
-export function viewJourney({ t, esc, home }) {
+export function viewJourney({ t, esc, home, team = [] }) {
   const done = new Set(home.journey || []);
   const n = STEPS.filter(s => done.has(s)).length, next = STEPS.find(s => !done.has(s));
   const steps = STEPS.map(s => `<div class="pt ${done.has(s) ? "done" : ""} ${s === next ? "next" : ""}">
@@ -87,7 +88,8 @@ export function viewJourney({ t, esc, home }) {
   const quest = next
     ? `<div class="c questc"><span class="kick">📍 ${t("zone_" + next)}</span><b>${t("step_" + next)}</b>
         <button class="p wide" id="nextStep" data-step="${next}">${t("q_done_btn", XP)}</button>
-        ${next === "preapproval" || next === "financing" ? `<button class="link mglink" id="mortGuide" type="button">🏦 ${t("mg_title")}${t("qmark")}</button>` : ""}</div>`
+        ${next === "preapproval" || next === "financing" ? `<button class="link mglink" id="mortGuide" type="button">🏦 ${t("mg_title")}${t("qmark")}</button>` : ""}
+        ${MEET_AT[next] && !team.some(a => a.role === MEET_AT[next]) ? `<button class="link mglink" data-team-role="${MEET_AT[next]}" type="button">🤝 ${t("q_team", t("role_" + MEET_AT[next]))}</button>` : ""}</div>`
     : `<div class="c questc ready"><span class="kick">${t("zone_boss")}</span><b>${t("q_boss_ready")}</b>
         <button class="p wide" id="toBoss">${t("q_boss_btn")}</button></div>`;
   // HSH-68: one main action (the quest card). Getting the keys early, and the peek, sit one tap away.

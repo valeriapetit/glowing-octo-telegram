@@ -84,6 +84,17 @@ create table if not exists public.meeting_points (
   created_at  timestamptz not null default now()
 );
 create index if not exists meeting_points_user_idx on public.meeting_points(user_id);
+-- HSH-69: your team, the pros you meet along the way. Name, role, a way to reach them; no notes on purpose.
+create table if not exists public.associates (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  role        text not null check (role in ('realtor','mortgage','banker','inspector','notary','insurer','manager','contractor')),
+  name        text not null check (length(name) between 1 and 100),
+  phone       text check (length(phone) <= 40),
+  email       text check (length(email) <= 200),
+  created_at  timestamptz not null default now()
+);
+create index if not exists associates_user_idx on public.associates(user_id);
 
 -- 5. The locks (Row Level Security). Turned on for every table.
 alter table public.sources          enable row level security;
@@ -92,6 +103,7 @@ alter table public.homes            enable row level security;
 alter table public.appliances       enable row level security;
 alter table public.meetings         enable row level security;
 alter table public.meeting_points   enable row level security;
+alter table public.associates       enable row level security;
 
 -- Only SIGNED-IN people may read sources and yearly dates, so nobody can download the
 -- whole source map with the public key alone. Nobody can change them from the app
@@ -113,15 +125,18 @@ drop policy if exists "own meetings" on public.meetings;
 create policy "own meetings" on public.meetings for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 -- A point can only be linked to one of your OWN meetings.
+drop policy if exists "own team" on public.associates;
+create policy "own team" on public.associates for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 drop policy if exists "own points" on public.meeting_points;
 create policy "own points" on public.meeting_points for all to authenticated
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()) and (meeting_id is null or exists (
     select 1 from public.meetings m where m.id = meeting_id and m.user_id = (select auth.uid()))));
 
-revoke all on public.sources, public.yearly_reminders, public.homes, public.appliances, public.meetings, public.meeting_points from anon;
+revoke all on public.sources, public.yearly_reminders, public.homes, public.appliances, public.meetings, public.meeting_points, public.associates from anon;
 grant select on public.sources, public.yearly_reminders to authenticated;
-grant select, insert, update, delete on public.homes, public.appliances, public.meetings, public.meeting_points to authenticated;
+grant select, insert, update, delete on public.homes, public.appliances, public.meetings, public.meeting_points, public.associates to authenticated;
 
 -- HSH-21: "Close my account". Deletes the signed-in person's own sign-in record, and with it every
 -- row above (on delete cascade). It can only ever touch the caller's own id; nobody signed out can run it.
