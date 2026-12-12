@@ -122,3 +122,14 @@ create policy "own points" on public.meeting_points for all to authenticated
 revoke all on public.sources, public.yearly_reminders, public.homes, public.appliances, public.meetings, public.meeting_points from anon;
 grant select on public.sources, public.yearly_reminders to authenticated;
 grant select, insert, update, delete on public.homes, public.appliances, public.meetings, public.meeting_points to authenticated;
+
+-- HSH-21: "Close my account". Deletes the signed-in person's own sign-in record, and with it every
+-- row above (on delete cascade). It can only ever touch the caller's own id; nobody signed out can run it.
+create or replace function public.delete_my_account() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if (select auth.uid()) is null then raise exception 'not signed in'; end if;
+  delete from auth.users where id = (select auth.uid());
+end $$;
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;

@@ -22,11 +22,15 @@ export function createClient() {
     };
     return b;
   };
+  let signedIn = true;
   return {
     from: q,
+    // "Close my account": window.__rpcFails makes it behave like a database that hasn't got the function yet.
+    rpc: async name => window.__rpcFails ? { data: null, error: { message: "function not found" } }
+      : name === "delete_my_account" ? (db.deletedAccount = true, { data: null, error: null }) : { data: null, error: { message: "unknown" } },
     auth: {
-      getSession: async () => ({ data: { session: { user: { id: "u1", email: "friend@example.com" } } } }),
-      onAuthStateChange() {}, signOut: async () => {},
+      getSession: async () => ({ data: { session: signedIn ? { user: { id: "u1", email: "friend@example.com" } } : null } }),
+      onAuthStateChange(cb) { this._cb = cb; }, signOut: async function () { signedIn = false; db.signedOut = true; this._cb?.("SIGNED_OUT", null); },
     },
   };
 }

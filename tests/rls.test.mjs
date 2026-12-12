@@ -52,3 +52,14 @@ test("meetings and points to raise are private too", async () => {
   assert.equal((await as(A, `delete from meetings where id = '${m}' returning id`)).rows.length, 1);
   assert.equal((await as(A, "select meeting_id from meeting_points")).rows[0].meeting_id, null, "deleting a meeting keeps its points");
 });
+
+test("close my account: only my own account goes, with all my data; nobody signed out can run it", async () => {
+  assert.ok((await as("anon", "select public.delete_my_account()")).error, "the public key alone can't call it");
+  await as(A, "insert into homes (user_id, city) values ('" + A + "', 'montreal')");
+  await as(B, "insert into homes (user_id, city) values ('" + B + "', 'quebec')");
+  assert.ok(!(await as(A, "select public.delete_my_account()")).error);
+  assert.equal((await db.query(`select count(*)::int n from auth.users where id = '${A}'`)).rows[0].n, 0, "A's account is gone");
+  assert.equal((await db.query(`select count(*)::int n from homes where user_id = '${A}'`)).rows[0].n, 0, "and A's home with it");
+  assert.equal((await db.query(`select count(*)::int n from auth.users where id = '${B}'`)).rows[0].n, 1, "B is untouched");
+  assert.equal((await db.query(`select count(*)::int n from homes where user_id = '${B}'`)).rows[0].n, 1);
+});

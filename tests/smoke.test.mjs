@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.11/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.12/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.11");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.12");
   assert.deepEqual(errors, []);
 });
 
@@ -222,6 +222,11 @@ test("'Yes, I'm home' goes straight to the regular calendar", { skip: !!process.
   await page.click("[data-stage=owner]");
   assert.match(await page.textContent("main"), /Remplir ma maison/);
   assert.equal(await page.locator("[data-stage]").count(), 0);
+  // HSH-62: changed your mind? Ma maison has a small way back to the quest
+  await page.click("[data-go=home]");
+  await page.click("[data-stage=buying]");
+  await page.waitForSelector(".map");
+  assert.match(await page.textContent("main"), /Qu[eê]te|quête/i);
 });
 
 test("the peek follows the finger: a pause snaps it back, a flick closes it; the unlock can be skipped", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
@@ -280,4 +285,33 @@ test("inventory: appliances are slots with a protection bar; the item card keeps
   assert.match(card, /Réfrigérateur/); assert.match(card, /1er novembre 2026/); assert.match(card, /6 ans/);
   assert.match(await page.textContent(".invstats"), /2 objets[\s\S]*2 protégés[\s\S]*1 bientôt/);
   assert.deepEqual(errors, []);
+});
+
+for (const fails of [false, true]) test(`close my account (${fails ? "not switched on yet" : "works"}): two taps, data then account, a kind message`, { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"] });
+  const page = await ctx.newPage();
+  const errors = []; page.on("pageerror", e => errors.push(e.message));
+  await page.goto(URL_);
+  await page.evaluate(f => { localStorage.setItem("sb-test-auth-token", "{}"); if (f) localStorage.setItem("rpcFails", "1"); }, fails);
+  await page.addInitScript(() => { if (localStorage.getItem("rpcFails")) window.__rpcFails = true; });
+  await page.route("https://cdn.jsdelivr.net/**", r => r.fulfill({ path: new URL("./fake-supabase.js", import.meta.url).pathname, contentType: "text/javascript" }));
+  await page.reload();
+  await page.waitForFunction(() => /friend@example\.com/.test(document.querySelector("footer")?.textContent || ""));
+  await page.click("[data-go=home]");
+  await page.click("details.install summary:has-text(\"🗑️\")");
+  await page.click("#closeAcct");
+  assert.match(await page.textContent("#closeAcct"), /Touche encore/, "first tap only asks");
+  await page.click("#closeAcct");
+  await page.waitForFunction(() => document.querySelector("#msg")?.textContent.length > 0);
+  const db = await page.evaluate(() => window.__db);
+  if (fails) {
+    assert.match(await page.textContent("#msg"), /pas encore activée.*🐞/);
+    assert.ok(!db.deletedAccount && !db.signedOut, "the account stays, and the person is told how to ask");
+  } else {
+    assert.ok(db.deletedAccount && db.signedOut);
+    assert.match(await page.textContent("#msg"), /ton compte est fermé/);
+    assert.equal(await page.locator("#closeAcct").count(), 0, "back in trial mode");
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
 });
