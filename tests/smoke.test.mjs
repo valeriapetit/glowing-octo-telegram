@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.16/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.17/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.16");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.17");
   assert.deepEqual(errors, []);
 });
 
@@ -380,5 +380,25 @@ test("save a copy: download a backup, restore it (after asking), print a clean s
   assert.equal(await page.inputValue("#h_name"), "Le Rosemont");
   await page.click("[data-go=appl]"); await page.click("[data-inv=team]");
   assert.match(await page.textContent(".inv.team"), /Me Roy/);
+  assert.deepEqual(errors, []);
+});
+
+test("add to calendar: a date card, every upcoming date, and a quest appointment with a time", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  const { page, errors } = await phone();
+  await page.click("[data-stage=buying]");
+  await page.click("#qCal");
+  await page.fill("#qc_date", "2027-04-10"); await page.fill("#qc_time", "18:30");
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#qcGo")]);
+  assert.match(dl.suggestedFilename(), /\.ics$/);
+  const ics = await (await import("node:fs/promises")).readFile(await dl.path(), "utf8");
+  assert.match(ics, /DTSTART;TZID=America\/Toronto:20270410T183000/);
+  await page.click("#bossD summary"); await page.fill("#keysDate", "2026-11-20"); await page.click("#gotKeys");
+  await page.waitForSelector("dialog.unlock.on"); await page.click("#unlockGo"); await page.waitForSelector("dialog", { state: "detached" });
+  await page.evaluate(() => document.querySelectorAll("main details").forEach(d => { d.open = true; })); // past dates have no button; open the folds
+  const [one] = await Promise.all([page.waitForEvent("download"), page.locator("[data-ics]:visible").first().click()]);
+  assert.match(await (await import("node:fs/promises")).readFile(await one.path(), "utf8"), /BEGIN:VEVENT[\s\S]*END:VEVENT/);
+  const [all] = await Promise.all([page.waitForEvent("download"), page.click("#icsAll")]);
+  const n = ((await (await import("node:fs/promises")).readFile(await all.path(), "utf8")).match(/BEGIN:VEVENT/g) || []).length;
+  assert.ok(n >= 10, `all upcoming dates in one file (${n})`);
   assert.deepEqual(errors, []);
 });
