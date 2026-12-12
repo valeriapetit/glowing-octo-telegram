@@ -416,3 +416,15 @@ footer .install{margin:8px 0;padding-top:0;padding-bottom:0;font-size:15px}
 footer .install>summary{padding:12px 0}
 footer .alphanote{background:none;border:0;padding:0;margin:12px 0 6px;font-size:13px;color:var(--mut)}
 footer .alphanote b{color:var(--ink)}
+
+/* ---------- 0.14 your team (HSH-69) ---------- */
+.seg{display:flex;gap:2px;padding:2px;margin:4px 0 12px;border-radius:12px;background:var(--fill)}
+.seg button{flex:1;min-height:36px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:600 14px/1 inherit;font-family:inherit;cursor:pointer}
+.seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+.seg button .mut{font-weight:500}
+.slot.mate .ic{color:var(--ink)}
+.slot.mate .lf{text-align:center;white-space:normal}
+.slot.mate.open{border-style:dashed}
+.slot.mate.open .ic{opacity:.5}.slot.mate.open .nm{color:var(--acc)}
+.slot.mate.open.on .ic{opacity:1}
+.fiche .facts a{color:var(--acc);text-decoration:none;font-weight:600}
