@@ -13,7 +13,8 @@ async function open() {
   const page = await ctx.newPage();
   await page.addInitScript(() => { window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; });
   await page.goto(local.url);
-  await page.waitForSelector("#tip");
+  await page.waitForSelector("#tip", { state: "attached" });
+  await page.click("#tipD summary"); // the jar is one line in the footer until tapped (HSH-68)
   return { ctx, page };
 }
 

@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.12/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.13/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.12");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.13");
   assert.deepEqual(errors, []);
 });
 
@@ -64,8 +64,8 @@ test("Android: Chrome says the app is installable", async () => {
   const cdp = await ctx.newCDPSession(page);
   const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
   assert.deepEqual(installabilityErrors, []);
-  await page.click(".install summary");
-  assert.match(await page.textContent(".install h4"), /Android/);
+  await page.click("#installD summary");
+  assert.match(await page.textContent("#installD h4"), /Android/);
 });
 
 test("demo mode: fill in a home and an appliance, see reminders, switch language", { skip: !!process.env.SMOKE_URL && "live site needs sign-in" }, async () => {
@@ -141,6 +141,8 @@ test("sign-in: trial visitors load nothing extra; Google button says 'coming soo
   page.on("request", r => /supabase|jsdelivr/.test(r.url()) && calls.push(r.url()));
   await page.route("**/auth/v1/settings", r => r.fulfill({ json: { external: { google: false } } }));
   await page.goto(URL_);
+  assert.match(await page.textContent("footer"), /Mode essai/);
+  await page.click(".trialine [data-go=home]"); // sign-in lives in Ma maison, linked from the footer (HSH-68)
   await page.waitForSelector("#google");
   assert.deepEqual(calls, [], "no sign-in library or database call before the button is tapped");
   assert.match(await page.textContent("footer"), /Mode essai/);
@@ -206,6 +208,7 @@ test("buying quest: tick steps, peek ahead, beat the 'I got my keys' boss, maint
   await page.waitForSelector("dialog.sheet", { state: "detached" });
   await page.click("#peek"); await page.click("#peekClose");
   await page.waitForSelector("dialog.sheet", { state: "detached" });
+  await page.click("#bossD summary"); // got the keys before ticking every step: one tap away
   await page.fill("#keysDate", new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10));
   await page.click("#gotKeys");
   await page.waitForSelector("dialog.unlock.on");
@@ -242,7 +245,7 @@ test("the peek follows the finger: a pause snaps it back, a flick closes it; the
   assert.equal(await page.locator("dialog.sheet").count(), 1, "a slow drag that pauses snaps back");
   await drag(220, 5, 16); await page.mouse.up();
   await page.waitForSelector("dialog.sheet", { state: "detached" });
-  await page.click("#gotKeys"); await page.waitForTimeout(200);
+  await page.click("#bossD summary"); await page.click("#gotKeys"); await page.waitForTimeout(200);
   await page.mouse.click(20, 20); await page.waitForTimeout(60);
   assert.equal(await page.locator("#unlockGo").evaluate(b => getComputedStyle(b.closest(".go")).opacity), "1", "one tap shows the end right away");
   assert.deepEqual(errors, []);
@@ -314,4 +317,17 @@ for (const fails of [false, true]) test(`close my account (${fails ? "not switch
   }
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+test("a calm first screen: one question, one main action, the rest one tap away", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  const { page } = await phone();
+  await page.waitForSelector("main h2");
+  assert.equal(await page.locator("main button.p").count(), 1, "one main button on a first visit");
+  assert.equal(await page.locator("main #google, main .c:has-text('Bon à savoir')").count(), 0);
+  assert.equal(await page.isVisible("#tip [data-amt]"), false, "the tip jar is one line until tapped");
+  await page.click("[data-stage=owner]");
+  assert.equal(await page.locator("main button.p").count(), 1, "owners: one main button too");
+  assert.equal(await page.isVisible("details.year details.month"), false, "the year is folded");
+  await page.click("[data-go=src]");
+  assert.match(await page.textContent("main"), /Bon à savoir/, "good-to-know facts live with the sources");
 });
