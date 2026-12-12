@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.19/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.20/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.19");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.20");
   assert.deepEqual(errors, []);
 });
 
@@ -340,7 +340,10 @@ test("your team: the quest offers to add the pro you meet; they live in the inve
   assert.equal(await page.getAttribute("[data-inv=team]", "aria-selected"), "true", "lands on the team, in the inventory tab");
   assert.match(await page.textContent("#tfiche"), /OACIQ/, "each character says what this pro does");
   await page.fill("#t_name", "Marc Tremblay"); await page.fill("#t_phone", "514 555-0199");
+  await page.fill("#t_email", "marc.tremblay.courtier.immobilier@exemple-tres-long.ca");
   await page.click("#saveTeam");
+  const fits = await page.evaluate(() => { const c = document.querySelector("#tfiche").getBoundingClientRect(); return [...document.querySelectorAll("#tfiche dd")].every(d => d.getBoundingClientRect().right <= c.right); });
+  assert.ok(fits, "a long email wraps inside the card");
   assert.match(await page.textContent("#tfiche"), /Marc Tremblay[\s\S]*Courtier·ère immobilier/);
   assert.equal(await page.getAttribute("#tfiche a[href^=tel]", "href"), "tel:5145550199");
   assert.equal(await page.locator(".slot.mate").count(), 8, "one slot per role");
