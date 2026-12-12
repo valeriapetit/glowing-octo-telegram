@@ -90,6 +90,10 @@ export function viewJourney({ t, esc, home }) {
         ${next === "preapproval" || next === "financing" ? `<button class="link mglink" id="mortGuide" type="button">🏦 ${t("mg_title")}${t("qmark")}</button>` : ""}</div>`
     : `<div class="c questc ready"><span class="kick">${t("zone_boss")}</span><b>${t("q_boss_ready")}</b>
         <button class="p wide" id="toBoss">${t("q_boss_btn")}</button></div>`;
+  // HSH-68: one main action (the quest card). Getting the keys early, and the peek, sit one tap away.
+  const boss = `<div class="bosshead">${CLE}<div><span class="kick">${t("boss_kicker")}</span><h3>${t("boss_title")}</h3><p class="mut">${t("boss_text")}</p></div></div>
+      <label>${t("boss_date")}<input id="keysDate" type="date" value="${esc(home.purchase_date ?? "")}"></label>
+      <p><button class="p wide" id="gotKeys">${t("boss_btn")}</button></p>`;
   return `<h2 class="qh">🗺️ ${t("q_title")}</h2>
     <div class="qwrap"><div class="qmap">
       <div class="hud"><div class="xp" role="progressbar" aria-label="${esc(t("q_progress"))}" aria-valuemin="0" aria-valuemax="${STEPS.length + 1}" aria-valuenow="${n}">
@@ -99,11 +103,8 @@ export function viewJourney({ t, esc, home }) {
     </div>
     ${quest}</div>
     <details class="c qlist" ${listOpen ? "open" : ""}><summary>${t("q_all_steps")} <span class="mut">${n}/${STEPS.length}</span></summary><div class="pts journey">${steps}</div></details>
-    <div class="c boss" id="bossCard"><div class="bosshead">${CLE}<div><span class="kick">${t("boss_kicker")}</span><h3>${t("boss_title")}</h3><p class="mut">${t("boss_text")}</p></div></div>
-      <label>${t("boss_date")}<input id="keysDate" type="date" value="${esc(home.purchase_date ?? "")}"></label>
-      <p><button class="p wide" id="gotKeys">${t("boss_btn")}</button></p></div>
-    <button class="fog" id="peek" type="button"><span class="fogi">${LOCK}</span><span><b>${t("fog_title")}</b><span class="mut">${t("fog_text")}</span><span class="peeklink">🔭 ${t("peek_btn")}</span></span></button>
-    <p class="mut small center"><button class="link" data-stage="owner">${t("q_already")}</button></p>`;
+    ${next ? `<details class="c bossd" id="bossD"><summary>🔑 ${t("q_already")}</summary>${boss}</details>` : `<div class="c boss" id="bossCard">${boss}</div>`}
+    <p class="mut small center"><button class="link" id="peek" type="button">🔭 ${t("peek_btn")} : ${t("zone_fog")}</button></p>`;
 }
 
 // After the map is drawn: Clé walks from where it stood to the new zone.

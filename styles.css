@@ -88,7 +88,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 .install h4{margin:12px 0 4px;font-size:15px}
 .install ol{margin:0 0 8px;padding-left:22px}.install li{margin:3px 0}
 .install .mut{font-size:13px}
-@media (display-mode:standalone){.install{display:none}}
+@media (display-mode:standalone){#installD{display:none}}
 @media (prefers-reduced-transparency:reduce){:root{--card:var(--bg)}.c,fieldset,details.month,nav,nav button,button.ghost,.install{-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-contrast:more){:root{--line:rgba(127,127,127,.6)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -392,3 +392,27 @@ h2.qh{font-size:22px;margin-top:12px}
 .map.drawin .road.done{stroke-dasharray:1;animation:draw .45s cubic-bezier(.45,0,.55,1) both;animation-delay:calc(.15s + var(--i) * .4s)}
 .map .road.fresh{stroke-dasharray:1;animation:draw 1s cubic-bezier(.34,0,.3,1) both}
 @media (prefers-reduced-motion:reduce){.map.drawin .mk path,.map.drawin .bossb path,.map.drawin .road.done,.map .road.fresh{animation:none;stroke-dasharray:none}}
+
+/* ---------- 0.13 a calmer first screen (HSH-68): one main action, the rest one tap away ---------- */
+details.year{padding:0}
+details.year>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px;cursor:pointer;font-weight:600;list-style:none}
+details.year>summary::-webkit-details-marker{display:none}
+details.year>summary::after{content:"›";color:var(--mut);font-size:20px;line-height:1;transition:transform .2s}
+details.year[open]>summary::after{transform:rotate(90deg)}
+details.year>summary .mut{margin-left:auto;font-weight:500;font-size:14px}
+details.year details.month{background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:0;margin:0;border-top:.5px solid var(--line)}
+details.more{margin:-4px 0 8px}
+details.more>summary{color:var(--acc);font-weight:600;font-size:15px;cursor:pointer;padding:6px 2px;list-style:none}
+details.more>summary::-webkit-details-marker{display:none}
+.trialine{font-size:14px;color:var(--warn);margin:4px 0 10px}
+.tipd .tip{background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0;margin:0}
+.tipd .tip h3{display:none}
+details.bossd{padding:0}
+details.bossd>summary{padding:14px 16px;cursor:pointer;font-weight:600;color:var(--acc);list-style:none;text-align:center}
+details.bossd>summary::-webkit-details-marker{display:none}
+details.bossd[open]{padding:0 16px 14px}details.bossd[open]>summary{padding:14px 0}
+@media (prefers-reduced-motion:reduce){details.year>summary::after{transition:none}}
+footer .install{margin:8px 0;padding-top:0;padding-bottom:0;font-size:15px}
+footer .install>summary{padding:12px 0}
+footer .alphanote{background:none;border:0;padding:0;margin:12px 0 6px;font-size:13px;color:var(--mut)}
+footer .alphanote b{color:var(--ink)}

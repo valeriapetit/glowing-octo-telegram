@@ -8,7 +8,7 @@ import { icon, coverage, leftText, pickDefault } from "./inventory.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.12";
+const VERSION = "alpha 0.13";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -146,7 +146,7 @@ async function deleteRow(table, key, id) {
 }
 
 // ---------- state ----------
-let tab = "cal", S = { home: null, appl: [], sources: [], yearly: [], meet: [], pts: [] }, editing = null, editMeet = null, ideasOpen = false, selAppl = null, flash = "";
+let tab = "cal", S = { home: null, appl: [], sources: [], yearly: [], meet: [], pts: [] }, editing = null, editMeet = null, ideasOpen = false, selAppl = null, flash = "", tipOpen = false;
 const srcById = id => S.sources.find(s => s.id === id);
 
 function legalWarranty(a) {
@@ -218,29 +218,31 @@ const applName = a => a.name || (APPLIANCE_KINDS.find(k => k.id === a.kind) || {
 
 // ---------- screens ----------
 function viewCal() {
-  if (S.home?.stage === "buying") return viewJourney({ t, esc, home: S.home }) + signInCard();
+  if (S.home?.stage === "buying") return viewJourney({ t, esc, home: S.home });
+  const hello = `<h2>${t("hello")}</h2><p class="mut">${t("hello_sub")}</p>`;
+  // A first visit: one question, nothing else (HSH-68). Once something is entered elsewhere, its dates show under the question.
+  if (!S.home && !S.meet.length && !S.appl.length && !S.pts.length) return hello + keysQuestion(t);
   const cal = buildCalendar();
   const soon = cal.filter(e => e.n <= e.lead);
   const later = cal.filter(e => e.n > e.lead);
   const months = {};
   for (const e of later) { const k = e.date.toLocaleDateString(loc(), { month: "long", year: "numeric" }); (months[k] ||= []).push(e); }
-  const homeEmpty = !S.home?.mortgage_renewal && !S.home?.insurance_renewal;
-  return `<h2>${t("hello")}</h2><p class="mut">${t("hello_sub")}</p>
-    ${!S.home ? keysQuestion(t) + signInCard() : signInCard() + (homeEmpty ? `<div class="c hi">${t("start_here")}<p><button class="p" data-go="home">${t("start_btn")}</button></p></div>` : "")}
+  const homeEmpty = S.home && !S.home.mortgage_renewal && !S.home.insurance_renewal;
+  const card = e => `<div class="c ${e.n <= 14 ? "w" : ""}">${eventCard(e, true)}</div>`;
+  return `${hello}${S.home ? "" : keysQuestion(t)}
+    ${homeEmpty ? `<div class="c hi">${t("start_here")}<p><button class="p" data-go="home">${t("start_btn")}</button></p></div>` : ""}
     <h3>⏰ ${t("now")}</h3>
-    ${soon.length ? soon.map(e => `<div class="c ${e.n <= 14 ? "w" : ""}">${eventCard(e, true)}</div>`).join("") : `<p class="mut">${t("nothing_now")}</p>`}
-    <h3>📅 ${t("next12")}</h3>
+    ${soon.length ? card(soon[0]) : `<p class="mut">${t("nothing_now")}</p>`}
+    ${soon.length > 1 ? `<details class="more"><summary>${t("more_now", soon.length - 1)}</summary>${soon.slice(1).map(card).join("")}</details>` : ""}
+    <details class="c year"><summary><span>📅 ${t("next12")}</span><span class="mut">${t("n_dates", later.length)}</span></summary>
     ${Object.entries(months).map(([m, es]) => `<details class="month"><summary><span>${m.charAt(0).toUpperCase() + m.slice(1)}</span><span class="mut">${es.map(e => e.icon).join(" ")}</span></summary>
-      ${es.map(e => `<div class="row">${eventCard(e, true)}</div>`).join("")}</details>`).join("")}
-    <h3>💡 ${t("good_to_know")}</h3>
-    ${[["gtk_condo", "condo-rules"], ["gtk_warranty", "appliance-warranty"], ["gtk_rates", "boc-dates"]].map(([k, s]) =>
-      `<div class="c">${t(k)}<div class="src">${sourceLine([s])}</div></div>`).join("")}`;
+      ${es.map(e => `<div class="row">${eventCard(e, true)}</div>`).join("")}</details>`).join("")}</details>`;
 }
 
 function viewHome() {
   const h = S.home || { first_home: true };
   const inp = (id, label, type = "text") => `<label>${label}<input id="h_${id}" type="${type}" value="${esc(h[id] ?? "")}"></label>`;
-  return `<h2>🏡 ${t("home_title")}</h2><p class="mut">${t("home_sub")}</p>
+  return `<h2>🏡 ${t("home_title")}</h2><p class="mut">${t("home_sub")}</p>${signInCard()}
     <fieldset><legend>🏠 ${esc(h.name || t("home_title"))}</legend><div class="fm">
       ${inp("name", t("home_name"))}
       <label>${t("city")}<select id="h_city"><option value=""></option>${CITIES.map(c => `<option value="${c.id}" ${c.id === h.city ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
@@ -349,7 +351,10 @@ function viewSrc() {
     <div class="src" style="border:0;margin:0"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.owner)}, ${q(s.title)} ↗</a>
     <div class="ck">${s.page_updated ? t("page_updated", fmt(s.page_updated)) : t("no_page_date")} · ${t("checked_on", fmt(s.last_checked))}${s.lang ? ` · ${esc(s.lang)}` : ""}</div>
     ${s.official ? "" : `<div class="old">${t("home_tip")}</div>`}</div></div>`).join("");
+  const gtk = [["gtk_condo", "condo-rules"], ["gtk_warranty", "appliance-warranty"], ["gtk_rates", "boc-dates"]].map(([k, s]) =>
+    `<div class="c">${t(k)}<div class="src">${sourceLine([s])}</div></div>`).join("");
   return `<h2>📚 ${t("src_title")}</h2><p class="mut">${t("src_sub")}</p>
+    <h3>💡 ${t("good_to_know")}</h3>${gtk}
     <h3>${t("src_home")}</h3>${block("home")}<h3>${t("src_law")}</h3>${block("law")}`;
 }
 
@@ -369,13 +374,14 @@ function chrome() {
   document.documentElement.lang = lang;
   $("#tagline").textContent = t("tagline");
   $("#lang").textContent = lang === "fr" ? "EN" : "FR";
-  $("#foot").innerHTML = `${local() ? `<div class="banner">${t(HAS_BACKEND ? "trial" : "demo")}</div>` : ""}
+  $("#foot").innerHTML = `${local() ? `<p class="trialine">${t(HAS_BACKEND ? "trial_short" : "demo")}${HAS_BACKEND ? ` <button class="link" data-go="home">${t("trial_save")}</button>` : ""}</p>` : ""}
     ${user ? `<div>${esc(t("signed_in_as", user.email))} · <button class="link" id="signout">${t("signout")}</button></div>` : ""}
-    ${tipBlock(t, lang)}
-    <p class="alphanote">${t("alpha_note")}</p>
-    <p><a class="fb" href="${feedbackUrl()}" target="_blank" rel="noopener">${t("feedback")} ↗</a></p>
+    <details class="install tipd keep" id="tipD" ${tipOpen ? "open" : ""}><summary>🫙 ${t("tip_title")}</summary>${tipBlock(t, lang)}</details>
     ${installBlock()}
+    <p><a class="fb" href="${feedbackUrl()}" target="_blank" rel="noopener">${t("feedback")} ↗</a></p>
+    <p class="alphanote">${t("alpha_note")}</p>
     <p>${t("footer")}</p><p><a href="privacy.html">${t("privacy_link")}</a></p><p class="ver">Home Sweet Home ${VERSION}</p><p>${t("copyright")}</p>`;
+  const td = $("#tipD"); td.ontoggle = () => { tipOpen = td.open; };
 }
 // Tester reports go to the Jotform "Home Sweet Home — rapports / reports" form.
 // Only the app version, language, screen size and browser are filled in: no personal data.
@@ -390,7 +396,7 @@ function installBlock() {
   const framed = (() => { try { return window.self !== window.top; } catch { return true; } })();
   const part = k => `<h4>${t("install_" + k)}</h4><ol>${t("install_" + k + "_steps").map(x => `<li>${esc(x)}</li>`).join("")}</ol>`;
   const parts = android ? [part("android"), part("ios")] : [part("ios"), part("android")];
-  return `<details class="install"><summary>${t("install_title")}</summary><p>${t("install_intro")}</p>${parts.join("")}
+  return `<details class="install" id="installD"><summary>${t("install_title")}</summary><p>${t("install_intro")}</p>${parts.join("")}
     ${framed ? `<p class="mut">${t("install_framed")}</p>` : ""}</details>`;
 }
 function draw() {
