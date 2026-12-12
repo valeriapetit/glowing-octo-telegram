@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.14/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.15/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.14");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.15");
   assert.deepEqual(errors, []);
 });
 
@@ -338,6 +338,7 @@ test("your team: the quest offers to add the pro you meet; they live in the inve
   await page.click("#nextStep"); // pre-approval done; next: visits, where you meet the realtor
   await page.click("[data-team-role=realtor]");
   assert.equal(await page.getAttribute("[data-inv=team]", "aria-selected"), "true", "lands on the team, in the inventory tab");
+  assert.match(await page.textContent("#tfiche"), /OACIQ/, "each character says what this pro does");
   await page.fill("#t_name", "Marc Tremblay"); await page.fill("#t_phone", "514 555-0199");
   await page.click("#saveTeam");
   assert.match(await page.textContent("#tfiche"), /Marc Tremblay[\s\S]*Courtier·ère immobilier/);

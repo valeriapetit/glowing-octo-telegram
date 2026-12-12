@@ -9,7 +9,7 @@ import { ROLES, character, slots } from "./team.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.14";
+const VERSION = "alpha 0.15";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -285,12 +285,14 @@ function viewTeam() {
   if (cur?.a && !teamEdit) {
     const a = cur.a;
     fiche = `<div class="c fiche" id="tfiche" aria-live="polite"><div class="fh"><span class="ic big">${character(a.role, 52)}</span><div><b>${esc(a.name)}</b><div class="mut">${t("role_" + a.role)}</div></div></div>
+      <p class="about">${t("about_" + a.role)}</p>
       <dl class="facts"><dt>${t("team_phone")}</dt><dd>${a.phone ? `<a href="tel:${esc(a.phone.replace(/[^\d+]/g, ""))}">${esc(a.phone)}</a>` : "—"}</dd>
         <dt>${t("team_email")}</dt><dd>${a.email ? `<a href="mailto:${esc(a.email)}">${esc(a.email)}</a>` : "—"}</dd></dl>
       <button class="link" data-tedit="${esc(a.id)}">${t("edit")}</button><button class="link" data-tdel="${esc(a.id)}">${t("del")}</button></div>`;
   } else if (cur) {
     const a = cur.a || {};
-    fiche = `<div class="c fiche" id="tfiche"><div class="fh"><span class="ic big">${character(cur.role, 52)}</span><div><b>${t("role_" + cur.role)}</b><div class="mut">${t("team_hint")}</div></div></div>
+    fiche = `<div class="c fiche" id="tfiche"><div class="fh"><span class="ic big">${character(cur.role, 52)}</span><div><b>${t("role_" + cur.role)}</b></div></div>
+      <p class="about">${t("about_" + cur.role)}</p><p class="mut small">${t("team_hint")}</p>
       <div class="fm"><label>${t("team_name")}<input id="t_name" maxlength="100" autocomplete="off" value="${esc(a.name ?? "")}"></label>
         <label>${t("team_phone")} <span class="mut">${t("optional")}</span><input id="t_phone" type="tel" maxlength="40" autocomplete="off" value="${esc(a.phone ?? "")}"></label>
         <label>${t("team_email")} <span class="mut">${t("optional")}</span><input id="t_email" type="email" maxlength="200" autocomplete="off" value="${esc(a.email ?? "")}"></label></div>

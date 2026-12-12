@@ -428,3 +428,4 @@ footer .alphanote b{color:var(--ink)}
 .slot.mate.open .ic{opacity:.5}.slot.mate.open .nm{color:var(--acc)}
 .slot.mate.open.on .ic{opacity:1}
 .fiche .facts a{color:var(--acc);text-decoration:none;font-weight:600}
+.fiche .about{margin:4px 0 10px;line-height:1.45}
