@@ -148,3 +148,22 @@ begin
 end $$;
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- ---------- Anonymous feedback and use counts (shared by Home Sweet Home and Trajet) ----------
+-- A 👍/👎 or a "the app was opened today" tick. No account, no device, no time of day, no free text:
+-- only which app, which version, which screen, and the day. The apps can add a row; nobody can read
+-- the rows back through the apps (only the owner, in the Supabase dashboard).
+create table if not exists public.feedback_events (
+  id bigint generated always as identity primary key,
+  app text not null check (app in ('hsh', 'trajet')),
+  version text not null check (char_length(version) between 1 and 20),
+  screen text not null check (screen ~ '^[a-z0-9_/-]{1,40}$'),
+  kind text not null check (kind in ('vote', 'use')),
+  vote smallint check ((kind = 'vote' and vote is not null and vote in (-1, 1)) or (kind = 'use' and vote is null)),
+  day date not null default current_date check (day between current_date - 1 and current_date + 1)
+);
+alter table public.feedback_events enable row level security;
+drop policy if exists "anyone can add one" on public.feedback_events;
+create policy "anyone can add one" on public.feedback_events for insert to anon, authenticated with check (true);
+revoke all on public.feedback_events from anon, authenticated;
+grant insert (app, version, screen, kind, vote, day) on public.feedback_events to anon, authenticated;

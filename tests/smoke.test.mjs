@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.21/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.22/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.21");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.22");
   assert.deepEqual(errors, []);
 });
 
@@ -436,4 +436,28 @@ test("map labels (KAN-35): plain text on capsules, all inside the map, none on t
     assert.ok(!r.overlap, name + ": no label on top of another"); assert.equal(r.svgText, 0, "no outlined SVG labels left");
     assert.deepEqual(errors, []); await ctx.close();
   }
+});
+
+test("anonymous 👍 👎: one quiet question after a quest step, once per version; only app, version, screen; robots never counted", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  { const { page, ctx } = await phone(); const hits = [];
+    page.on("request", r => r.url().includes("feedback_events") && hits.push(1));
+    await page.click("[data-stage=buying]"); await page.click("#nextStep"); await page.waitForTimeout(3000);
+    assert.equal(hits.length, 0, "a robot (this test browser) is never counted"); assert.equal(await page.locator(".vote").count(), 0); await ctx.close(); }
+  const ctx = await browser.newContext({ ...devices["iPhone 13"] }); const page = await ctx.newPage(); const sent = [];
+  await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
+  await page.route("**/rest/v1/feedback_events", r => { sent.push({ body: r.request().postDataJSON(), h: r.request().headers() }); r.fulfill({ status: 201, body: "" }); });
+  await page.goto(URL_); await page.waitForSelector("main h2");
+  await page.waitForFunction(() => true); await page.waitForTimeout(300);
+  assert.deepEqual(sent.map(x => x.body), [{ app: "hsh", version: "alpha 0.22", screen: "open", kind: "use", vote: null }], "one 'used today' tick");
+  await page.reload(); await page.waitForSelector("main h2"); await page.waitForTimeout(300);
+  assert.equal(sent.length, 1, "once a day, not once per visit");
+  await page.click("[data-stage=buying]"); await page.click("#nextStep"); await page.waitForSelector(".vote", { timeout: 5000 });
+  assert.equal(sent.length, 1, "asking sends nothing");
+  await page.click(".vote [data-v='-1']"); await page.waitForSelector(".vote a");
+  assert.match(await page.getAttribute(".vote a", "href"), /jotform/, "a thumbs down offers the report form, optional");
+  assert.deepEqual(sent[1].body, { app: "hsh", version: "alpha 0.22", screen: "quest/preapproval", kind: "vote", vote: -1 });
+  assert.ok(!JSON.stringify(sent.map(x => x.body)).match(/user|device|Mozilla|iPhone|@/), "nothing about the person or the phone");
+  await page.click("[data-go=home]"); await page.click("[data-go=cal]"); await page.click("#nextStep"); await page.waitForTimeout(3000);
+  assert.equal(await page.locator(".vote button").count(), 0, "asked once per version");
+  await ctx.close();
 });

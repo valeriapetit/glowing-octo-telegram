@@ -73,3 +73,15 @@ test("close my account: only my own account goes, with all my data; nobody signe
   assert.equal((await db.query(`select count(*)::int n from auth.users where id = '${B}'`)).rows[0].n, 1, "B is untouched");
   assert.equal((await db.query(`select count(*)::int n from homes where user_id = '${B}'`)).rows[0].n, 1);
 });
+test("feedback: anyone can add an anonymous vote or use tick, nobody can read, change or stuff it", async () => {
+  for (const who of ["anon", A]) {
+    assert.ok(!(await as(who, "insert into feedback_events(app, version, screen, kind, vote) values ('hsh', 'alpha 0.22', 'quest/visits', 'vote', 1)")).error, who + " can vote");
+    assert.ok(!(await as(who, "insert into feedback_events(app, version, screen, kind) values ('trajet', '1.0', 'open', 'use')")).error, who + " can tick a use");
+    assert.ok((await as(who, "select * from feedback_events")).error, who + " can't read");
+    assert.ok((await as(who, "update feedback_events set vote = -1")).error, who + " can't change");
+    assert.ok((await as(who, "delete from feedback_events")).error, who + " can't delete");
+  }
+  for (const bad of ["'x','1','open','use',null", "'hsh','1','Rue Saint-Denis','use',null", "'hsh','1','open','vote',5", "'hsh','1','open','use',1", "'hsh','1','open','vote',null"])
+    assert.ok((await as("anon", `insert into feedback_events(app, version, screen, kind, vote) values (${bad})`)).error, "refused: " + bad);
+  assert.ok((await as("anon", "insert into feedback_events(app, version, screen, kind, day) values ('hsh','1','open','use','2020-01-01')")).error, "no back-dating");
+});

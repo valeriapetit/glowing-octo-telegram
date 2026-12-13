@@ -501,3 +501,11 @@ nav button{min-width:0}
 .map .fogp{opacity:.22}
 /* sketches stay in the background */
 .map .bossb path{stroke:color-mix(in srgb,var(--ink) 70%,var(--card))}
+/* ---------- 0.22 one quiet 👍 👎 (anonymous), above the tab bar, gone by itself ---------- */
+.vote{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:calc(76px + env(safe-area-inset-bottom));z-index:30;max-width:calc(100% - 24px);box-sizing:border-box;
+  display:flex;align-items:center;gap:6px;padding:6px 6px 6px 16px;border-radius:999px;background:var(--card);color:var(--ink);font-size:14.5px;
+  -webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);box-shadow:var(--rim),var(--shadow);animation:clear .35s ease-out both}
+.vote span{padding:6px 10px 6px 0}.vote a{color:var(--acc);font-weight:600}
+.vote button{border:0;background:var(--fill);border-radius:999px;width:44px;height:44px;font-size:20px;cursor:pointer}
+.vote button:active{transform:scale(.94)}
+@media (prefers-reduced-motion:reduce){.vote{animation:none}}
