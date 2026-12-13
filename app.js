@@ -2,6 +2,7 @@
 // One small page: sign in by emailed link, save your condo's key dates, see a calendar
 // of what's coming, each Quebec rule linked to its official source with a "checked" date.
 import { CONFIG } from "./config.js";
+import { setupFeedback, askVote } from "./feedback.js";
 import { tipBlock, tipClick, tipInput, watchThanks } from "./tipjar.js";
 import { STEPS, keysQuestion, viewJourney, openPeek, playUnlock, afterJourney, celebrate, openMortgageGuide } from "./journey.js";
 import { icon, coverage, leftText, pickDefault } from "./inventory.js";
@@ -11,7 +12,7 @@ import { downloadIcs } from "./ics.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.21";
+const VERSION = "alpha 0.22";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -521,7 +522,7 @@ document.addEventListener("click", async ev => {
     await guard(async () => {
       S.home = await store.saveHome({ ...S.home, journey: STEPS.filter(x => j.has(x)) }); draw();
       (fromCard ? $("#nextStep") || $("#toBoss") : $(`.tick[data-step="${s}"]`))?.focus({ preventScroll: fromCard });
-      if (adding) celebrate(t, s);
+      if (adding) { celebrate(t, s); setTimeout(() => askVote("quest/" + s, t, feedbackUrl()), 2600); } // one quiet 👍 👎, once per version
     });
     return;
   }
@@ -538,7 +539,7 @@ document.addEventListener("click", async ev => {
     const v = id => $("#h_" + id).value.trim() || null;
     const h = { ...(S.home || {}), name: v("name"), city: v("city"), purchase_date: v("purchase_date"), first_home: $("#h_first_home").checked,
       mortgage_lender: v("mortgage_lender"), mortgage_renewal: v("mortgage_renewal"), insurance_company: v("insurance_company"), insurance_renewal: v("insurance_renewal") };
-    await guard(async () => { S.home = await store.saveHome(h); draw(); $("#msg").textContent = t("saved"); });
+    await guard(async () => { S.home = await store.saveHome(h); draw(); $("#msg").textContent = t("saved"); setTimeout(() => askVote("home", t, feedbackUrl()), 1200); });
     return;
   }
   // add to calendar (HSH-71)
@@ -719,4 +720,5 @@ async function start() {
   } catch (e) { console.error(e); $("#v").innerHTML = `<div class="c w">${t("load_error")}</div>`; chrome(); return; }
   draw();
 }
+if (HAS_BACKEND) setupFeedback({ url: CONFIG.SUPABASE_URL, key: CONFIG.SUPABASE_ANON_KEY, version: VERSION }); // anonymous: see feedback.js
 initBackend().then(start).catch(e => { console.error(e); $("#v").innerHTML = `<div class="c w">${t("load_error")}</div>`; });
