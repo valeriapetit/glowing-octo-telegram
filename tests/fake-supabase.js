@@ -31,7 +31,8 @@ export function createClient() {
       : name === "delete_my_account" ? (db.deletedAccount = true, { data: null, error: null }) : { data: null, error: { message: "unknown" } },
     auth: {
       getSession: async () => ({ data: { session: signedIn ? { user: { id: "u1", email: "friend@example.com" } } : null } }),
-      onAuthStateChange(cb) { this._cb = cb; }, signOut: async function () { signedIn = false; db.signedOut = true; this._cb?.("SIGNED_OUT", null); },
+      onAuthStateChange(cb) { this._cb = cb; },
+      signInWithOtp: async ({ email, options }) => (window.__otp = { email, to: options?.emailRedirectTo }, email.endsWith("@slow.ca") ? { error: { status: 429, message: "rate limit" } } : { error: null }), signOut: async function () { signedIn = false; db.signedOut = true; this._cb?.("SIGNED_OUT", null); },
     },
   };
 }

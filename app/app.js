@@ -12,7 +12,7 @@ import { downloadIcs } from "./ics.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.22";
+const VERSION = "alpha 0.23";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -77,6 +77,19 @@ async function signInWithGoogle(btn) {
     const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: LIVE_URL, queryParams: { prompt: "select_account" } } });
     if (error) throw error;
   } catch (e) { console.warn(e); say("google_soon"); btn.disabled = false; }
+}
+// Email sign-in (HSH-57): one field, one tap, a link arrives. No password.
+async function signInWithEmail(form) {
+  const say = k => { form.closest(".signin").querySelector(".gmsg").textContent = t(k); };
+  const email = form.mailIn.value.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { say("email_bad"); form.mailIn.focus(); return; }
+  const btn = form.mailGo; btn.disabled = true;
+  try {
+    await loadSb();
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: LIVE_URL } });
+    if (error) throw error;
+    say("email_sent"); form.hidden = true;
+  } catch (e) { console.warn(e); say(e?.status === 429 ? "email_wait" : "email_soon"); btn.disabled = false; }
 }
 // First sign-in on a phone that was used in trial mode: move what's there into the new account, so nothing is typed twice.
 async function moveLocalData() {
@@ -458,6 +471,9 @@ function signInCard() {
   if (!HAS_BACKEND || user) return "";
   return `<div class="c signin"><b>💾 ${t("signin_card_title")}</b><p class="mut">${t("signin_card_text")}</p>
     <button class="gbtn" id="google" type="button">${GOOGLE_G}<span>${t("google_btn")}</span></button>
+    ${CONFIG.EMAIL_LINK ? `<div class="or"><span>${t("or")}</span></div>
+    <form class="mailrow" id="mailForm" novalidate><input id="mailIn" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="${t("email_ph")}" aria-label="${t("email_ph")}" required>
+      <button class="ghost" type="submit" id="mailGo">${t("email_btn")}</button></form>` : ""}
     <p class="gmsg mut small" role="status"></p>
     <p class="small mut">${t("signin_card_privacy")} <a href="privacy.html">${t("privacy_link")}</a></p></div>`;
 }
@@ -479,6 +495,7 @@ function chrome() {
     <p class="alphanote">${t("alpha_note")}</p>
     <p>${t("footer")}</p><p><a href="privacy.html">${t("privacy_link")}</a></p><p class="ver">Home Sweet Home ${VERSION}</p><p>${t("copyright")}</p>`;
   const td = $("#tipD"); td.ontoggle = () => { tipOpen = td.open; };
+  const idt = $("#installD"); if (idt) idt.ontoggle = () => { installOpen = idt.open; };
   const bd = $("#bkD"); if (bd) bd.ontoggle = () => { bkOpen = bd.open; };
 }
 // Tester reports go to the Jotform "Home Sweet Home — rapports / reports" form.
@@ -489,12 +506,20 @@ function feedbackUrl() {
   return `${FEEDBACK_FORM}?version=${encodeURIComponent(VERSION)}&device=${encodeURIComponent(device)}`;
 }
 // "Add to your home screen": the steps for this phone come first; hidden once installed.
+// Android/Chrome: one "Install" tap when the browser offers it (beforeinstallprompt); the steps stay as a fallback.
+let installEvt = null, installOpen = false;
+const reFoot = () => { try { chrome(); } catch {} };
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; reFoot(); });
+addEventListener("appinstalled", () => { installEvt = null; reFoot(); });
+const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 function installBlock() {
+  if (installed()) return "";
   const ua = navigator.userAgent, android = /Android/i.test(ua);
   const framed = (() => { try { return window.self !== window.top; } catch { return true; } })();
   const part = k => `<h4>${t("install_" + k)}</h4><ol>${t("install_" + k + "_steps").map(x => `<li>${esc(x)}</li>`).join("")}</ol>`;
   const parts = android ? [part("android"), part("ios")] : [part("ios"), part("android")];
-  return `<details class="install" id="installD"><summary>${t("install_title")}</summary><p>${t("install_intro")}</p>${parts.join("")}
+  const oneTap = installEvt ? `<button class="p" id="installGo" type="button">${t("install_go")}</button><p class="mut">${t("install_or")}</p>` : "";
+  return `<details class="install" id="installD" ${installOpen ? "open" : ""}><summary>${t("install_title")}</summary><p>${t("install_intro")}</p>${oneTap}${parts.join("")}
     ${framed ? `<p class="mut">${t("install_framed")}</p>` : ""}</details>`;
 }
 function draw() {
@@ -561,6 +586,7 @@ document.addEventListener("click", async ev => {
     return;
   }
   // back up / restore / print (HSH-70), and its one-time nudge (HSH-76)
+  if (el.id === "installGo" && installEvt) { const e = installEvt; installEvt = null; e.prompt(); await e.userChoice.catch(() => null); chrome(); return; }
   if (el.id === "nudgeX") { mem.set("bkNudge", true); chrome(); return; }
   if (el.id === "nudgeGo") { mem.set("bkNudge", true); tab = "home"; bkOpen = true; draw(); $("#bkD")?.scrollIntoView({ block: "center" }); $("#bkSave")?.focus({ preventScroll: true }); return; }
   if (el.id === "bkSave") { mem.set("bkNudge", true); }
@@ -696,6 +722,7 @@ document.addEventListener("change", async ev => {
 document.addEventListener("input", ev => { tipInput(ev.target, t, lang); });
 watchThanks(t);
 document.addEventListener("submit", async ev => {
+  if (ev.target.id === "mailForm") { ev.preventDefault(); await signInWithEmail(ev.target); return; }
   if (ev.target.id === "ptForm") {
     ev.preventDefault();
     const text = $("#p_text").value.trim();

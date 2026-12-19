@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.22/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.23/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.22");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.23");
   assert.deepEqual(errors, []);
 });
 
@@ -66,6 +66,25 @@ test("Android: Chrome says the app is installable", async () => {
   assert.deepEqual(installabilityErrors, []);
   await page.click("#installD summary");
   assert.match(await page.textContent("#installD h4"), /Android/);
+});
+
+test("add to home screen: one-tap Install on Android when Chrome offers it; gone once installed", async () => {
+  const { ctx, page, errors } = await phone("Pixel 7");
+  await page.evaluate(() => { const e = new Event("beforeinstallprompt"); e.prompt = () => { window.__prompted = true; }; e.userChoice = Promise.resolve({ outcome: "accepted" }); dispatchEvent(e); });
+  await page.click("#installD summary");
+  assert.match(await page.textContent("#installGo"), /Installer/);
+  assert.ok(await page.isVisible("#installD h4"), "the hand steps stay as a fallback");
+  await page.click("#installGo");
+  assert.equal(await page.evaluate(() => window.__prompted), true);
+  await page.waitForFunction(() => !document.querySelector("#installGo"));
+  assert.ok(await page.isVisible("#installD"), "still open after the prompt");
+  assert.deepEqual(errors, []); await ctx.close();
+  const c2 = await browser.newContext({ ...devices["iPhone 13"] }); const p2 = await c2.newPage();
+  await p2.addInitScript(() => Object.defineProperty(navigator, "standalone", { get: () => true }));
+  await p2.goto(URL_); await p2.waitForSelector("#foot .ver");
+  assert.equal(await p2.locator("#installD").count(), 0, "already on the home screen: no steps"); await c2.close();
+  const c3 = await browser.newContext({ ...devices["iPhone 13"] }); const p3 = await c3.newPage(); await p3.goto(URL_);
+  await p3.click("#installD summary"); assert.match(await p3.textContent("#installD li:nth-child(2)"), /⋯/); await c3.close();
 });
 
 test("demo mode: fill in a home and an appliance, see reminders, switch language", { skip: !!process.env.SMOKE_URL && "live site needs sign-in" }, async () => {
@@ -448,16 +467,34 @@ test("anonymous 👍 👎: one quiet question after a quest step, once per versi
   await page.route("**/rest/v1/feedback_events", r => { sent.push({ body: r.request().postDataJSON(), h: r.request().headers() }); r.fulfill({ status: 201, body: "" }); });
   await page.goto(URL_); await page.waitForSelector("main h2");
   await page.waitForFunction(() => true); await page.waitForTimeout(300);
-  assert.deepEqual(sent.map(x => x.body), [{ app: "hsh", version: "alpha 0.22", screen: "open", kind: "use", vote: null }], "one 'used today' tick");
+  assert.deepEqual(sent.map(x => x.body), [{ app: "hsh", version: "alpha 0.23", screen: "open", kind: "use", vote: null }], "one 'used today' tick");
   await page.reload(); await page.waitForSelector("main h2"); await page.waitForTimeout(300);
   assert.equal(sent.length, 1, "once a day, not once per visit");
   await page.click("[data-stage=buying]"); await page.click("#nextStep"); await page.waitForSelector(".vote", { timeout: 5000 });
   assert.equal(sent.length, 1, "asking sends nothing");
   await page.click(".vote [data-v='-1']"); await page.waitForSelector(".vote a");
   assert.match(await page.getAttribute(".vote a", "href"), /jotform/, "a thumbs down offers the report form, optional");
-  assert.deepEqual(sent[1].body, { app: "hsh", version: "alpha 0.22", screen: "quest/preapproval", kind: "vote", vote: -1 });
+  assert.deepEqual(sent[1].body, { app: "hsh", version: "alpha 0.23", screen: "quest/preapproval", kind: "vote", vote: -1 });
   assert.ok(!JSON.stringify(sent.map(x => x.body)).match(/user|device|Mozilla|iPhone|@/), "nothing about the person or the phone");
   await page.click("[data-go=home]"); await page.click("[data-go=cal]"); await page.click("#nextStep"); await page.waitForTimeout(3000);
   assert.equal(await page.locator(".vote button").count(), 0, "asked once per version");
   await ctx.close();
+});
+
+test("email sign-in link: hidden until switched on; then one field, one tap, a clear 'check your email'", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  { const { page, ctx } = await phone(); await page.click("[data-go=home]");
+    assert.equal(await page.locator("#mailForm").count(), 0, "off by default: no half-working field"); await ctx.close(); }
+  const ctx = await browser.newContext({ ...devices["iPhone 13"] }); const page = await ctx.newPage(); const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.route("**/config.js", async r => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace("EMAIL_LINK: false", "EMAIL_LINK: true") }); });
+  await page.route("https://cdn.jsdelivr.net/**", r => r.fulfill({ path: new URL("./fake-supabase.js", import.meta.url).pathname, contentType: "text/javascript" }));
+  await page.goto(URL_); await page.click("[data-go=home]");
+  assert.equal(await page.getAttribute("#mailIn", "type"), "email"); assert.equal(await page.getAttribute("#mailIn", "autocomplete"), "email");
+  await page.fill("#mailIn", "pas-un-courriel"); await page.click("#mailGo");
+  assert.match(await page.textContent(".signin .gmsg"), /pas complet/);
+  await page.fill("#mailIn", "  Ami@Exemple.CA "); await page.press("#mailIn", "Enter");
+  await page.waitForFunction(() => /C'est parti/.test(document.querySelector(".signin .gmsg").textContent));
+  assert.deepEqual(await page.evaluate(() => window.__otp), { email: "ami@exemple.ca", to: "https://valeriapetit.github.io/glowing-octo-telegram/" });
+  assert.ok(await page.isHidden("#mailForm"), "the field steps aside once the link is sent");
+  assert.deepEqual(errors, []); await ctx.close();
 });
