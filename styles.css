@@ -509,3 +509,8 @@ nav button{min-width:0}
 .vote button{border:0;background:var(--fill);border-radius:999px;width:44px;height:44px;font-size:20px;cursor:pointer}
 .vote button:active{transform:scale(.94)}
 @media (prefers-reduced-motion:reduce){.vote{animation:none}}
+/* ---------- 0.23 email sign-in link (one field, one tap, no password) ---------- */
+.signin .or{display:flex;align-items:center;gap:10px;margin:12px 0 10px;color:var(--mut);font-size:13px}
+.signin .or::before,.signin .or::after{content:"";flex:1;height:.5px;background:var(--line)}
+.mailrow{display:flex;flex-direction:column;gap:8px}.mailrow[hidden]{display:none}.mailrow input{margin:0}.mailrow button{margin:0;width:100%}
+.install #installGo{width:100%;margin:6px 0 4px;min-height:44px;border-radius:14px;font-weight:600}
