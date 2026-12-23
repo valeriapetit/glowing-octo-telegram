@@ -9,10 +9,11 @@ import { icon, coverage, leftText, pickDefault } from "./inventory.js";
 import { ROLES, character, slots, MEET_AT } from "./team.js";
 import { makeBackup, readBackup, download } from "./backup.js";
 import { downloadIcs } from "./ics.js";
+import { openFocus } from "./focus.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.23";
+const VERSION = "alpha 0.24";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -264,7 +265,7 @@ function viewCal() {
   const card = e => `<div class="c ${e.n <= 14 ? "w" : ""}">${eventCard(e, true)}</div>`;
   return `${hello}${S.home ? "" : keysQuestion(t)}
     ${homeEmpty ? `<div class="c hi">${t("start_here")}<p><button class="p" data-go="home">${t("start_btn")}</button></p></div>` : ""}
-    <h3>⏰ ${t("now")}</h3>
+    <h3 class="nowh"><span>⏰ ${t("now")}</span>${soon.length ? `<button class="ghost small" id="focusGo" type="button">🎯 ${t("focus_btn")}</button>` : ""}</h3>
     ${soon.length ? card(soon[0]) : `<p class="mut">${t("nothing_now")}</p>`}
     ${soon.length > 1 ? `<details class="more"><summary>${t("more_now", soon.length - 1)}</summary>${soon.slice(1).map(card).join("")}</details>` : ""}
     <details class="c year"><summary><span>📅 ${t("next12")}</span><span class="mut">${t("n_dates", later.length)}</span></summary>
@@ -587,6 +588,7 @@ document.addEventListener("click", async ev => {
   }
   // back up / restore / print (HSH-70), and its one-time nudge (HSH-76)
   if (el.id === "installGo" && installEvt) { const e = installEvt; installEvt = null; e.prompt(); await e.userChoice.catch(() => null); chrome(); return; }
+  if (el.id === "focusGo") { const e = buildCalendar().find(x => x.n <= x.lead); if (e) openFocus({ t, esc, back: "#focusGo", item: { icon: e.icon, title: e.title, when: `${dateText(e)} · ${whenText(e)}`, why: e.nudge, list: e.list } }); return; }
   if (el.id === "nudgeX") { mem.set("bkNudge", true); chrome(); return; }
   if (el.id === "nudgeGo") { mem.set("bkNudge", true); tab = "home"; bkOpen = true; draw(); $("#bkD")?.scrollIntoView({ block: "center" }); $("#bkSave")?.focus({ preventScroll: true }); return; }
   if (el.id === "bkSave") { mem.set("bkNudge", true); }
