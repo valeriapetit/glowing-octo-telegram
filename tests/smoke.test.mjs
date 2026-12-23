@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.23/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.24/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.23");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.24");
   assert.deepEqual(errors, []);
 });
 
@@ -85,6 +85,23 @@ test("add to home screen: one-tap Install on Android when Chrome offers it; gone
   assert.equal(await p2.locator("#installD").count(), 0, "already on the home screen: no steps"); await c2.close();
   const c3 = await browser.newContext({ ...devices["iPhone 13"] }); const p3 = await c3.newPage(); await p3.goto(URL_);
   await p3.click("#installD summary"); assert.match(await p3.textContent("#installD li:nth-child(2)"), /⋯/); await c3.close();
+});
+
+test("focus view (HSH-60): one thing, one step at a time, then back where you were", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  const { ctx, page, errors } = await phone("iPhone SE");
+  await page.click("[data-stage=owner]"); await page.waitForSelector("#focusGo");
+  const title = (await page.textContent(".c .ev b")).trim();
+  await page.click("#focusGo"); await page.waitForSelector("dialog.focus[open]");
+  assert.equal((await page.textContent("#focusT")).trim(), title, "the same first thing as on the screen");
+  const r = await page.evaluate(() => { const d = document.querySelector("dialog.focus").getBoundingClientRect(); return [d.width, d.height, innerWidth, innerHeight, document.documentElement.scrollWidth]; });
+  assert.ok(r[0] >= r[2] - 1 && r[1] >= r[3] - 1, "fills the screen"); assert.ok(r[4] <= r[2], "no sideways scroll");
+  const n = await page.locator(".fdots i").count();
+  for (let k = 0; k < n; k++) { assert.match(await page.textContent(".fcount"), new RegExp(`^${k + 1} sur ${n}$`)); await page.click(k % 2 ? "#fSkip" : "#fDone"); }
+  assert.match(await page.textContent(".fitem"), /Bravo/);
+  await page.click("#fClose"); await page.waitForSelector("dialog.focus", { state: "detached" });
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "focusGo", "focus goes back to the button");
+  await page.click("#focusGo"); await page.keyboard.press("Escape"); await page.waitForSelector("dialog.focus", { state: "detached" });
+  assert.deepEqual(errors, []); await ctx.close();
 });
 
 test("demo mode: fill in a home and an appliance, see reminders, switch language", { skip: !!process.env.SMOKE_URL && "live site needs sign-in" }, async () => {
@@ -467,14 +484,14 @@ test("anonymous 👍 👎: one quiet question after a quest step, once per versi
   await page.route("**/rest/v1/feedback_events", r => { sent.push({ body: r.request().postDataJSON(), h: r.request().headers() }); r.fulfill({ status: 201, body: "" }); });
   await page.goto(URL_); await page.waitForSelector("main h2");
   await page.waitForFunction(() => true); await page.waitForTimeout(300);
-  assert.deepEqual(sent.map(x => x.body), [{ app: "hsh", version: "alpha 0.23", screen: "open", kind: "use", vote: null }], "one 'used today' tick");
+  assert.deepEqual(sent.map(x => x.body), [{ app: "hsh", version: "alpha 0.24", screen: "open", kind: "use", vote: null }], "one 'used today' tick");
   await page.reload(); await page.waitForSelector("main h2"); await page.waitForTimeout(300);
   assert.equal(sent.length, 1, "once a day, not once per visit");
   await page.click("[data-stage=buying]"); await page.click("#nextStep"); await page.waitForSelector(".vote", { timeout: 5000 });
   assert.equal(sent.length, 1, "asking sends nothing");
   await page.click(".vote [data-v='-1']"); await page.waitForSelector(".vote a");
   assert.match(await page.getAttribute(".vote a", "href"), /jotform/, "a thumbs down offers the report form, optional");
-  assert.deepEqual(sent[1].body, { app: "hsh", version: "alpha 0.23", screen: "quest/preapproval", kind: "vote", vote: -1 });
+  assert.deepEqual(sent[1].body, { app: "hsh", version: "alpha 0.24", screen: "quest/preapproval", kind: "vote", vote: -1 });
   assert.ok(!JSON.stringify(sent.map(x => x.body)).match(/user|device|Mozilla|iPhone|@/), "nothing about the person or the phone");
   await page.click("[data-go=home]"); await page.click("[data-go=cal]"); await page.click("#nextStep"); await page.waitForTimeout(3000);
   assert.equal(await page.locator(".vote button").count(), 0, "asked once per version");

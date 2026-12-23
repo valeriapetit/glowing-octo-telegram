@@ -514,3 +514,24 @@ nav button{min-width:0}
 .signin .or::before,.signin .or::after{content:"";flex:1;height:.5px;background:var(--line)}
 .mailrow{display:flex;flex-direction:column;gap:8px}.mailrow[hidden]{display:none}.mailrow input{margin:0}.mailrow button{margin:0;width:100%}
 .install #installGo{width:100%;margin:6px 0 4px;min-height:44px;border-radius:14px;font-weight:600}
+/* HSH-60: focus view — one thing, big and calm, nothing else on screen */
+.nowh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.nowh button{font-size:14px;font-weight:600;border-radius:99px;min-height:36px}
+dialog.focus{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:calc(10px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom));box-sizing:border-box;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;animation:fin .35s cubic-bezier(.2,.9,.3,1)}
+dialog.focus:not([open]){display:none}
+dialog.focus::backdrop{background:var(--bg)}
+.fhead{display:flex;justify-content:flex-end}.fhead .link{margin:0;font-size:16px;min-height:44px;text-decoration:none;font-weight:600}
+.fmain{flex:1;display:flex;flex-direction:column;justify-content:center;max-width:520px;width:100%;margin:0 auto;text-align:center;gap:6px}
+.fic{font-size:54px;line-height:1}
+dialog.focus h2{font-size:30px;line-height:1.12;letter-spacing:-.025em;margin:8px 0 2px}dialog.focus h2:focus{outline:none}
+.fwhen{color:var(--acc);font-weight:600;margin:0}
+.fwhy{color:var(--mut);font-size:17px;line-height:1.4;margin:6px 0 0}
+.fstep{margin-top:26px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.fstep.in{animation:fin .3s cubic-bezier(.2,.9,.3,1)}
+.fdots{display:flex;gap:6px}.fdots i{width:8px;height:8px;border-radius:99px;background:var(--line);transition:width .25s}.fdots i.on{background:var(--acc)}.fdots i.now{width:22px;background:var(--acc)}
+.fcount{margin:0;color:var(--mut);font-size:14px}
+.fitem{font-size:22px;line-height:1.3;font-weight:600;margin:4px 0 10px;min-height:1.3em}
+.fstep .p.wide{width:100%;min-height:52px;font-size:18px;font-weight:600;border-radius:16px}
+.fstep .link{margin:0;font-size:16px;min-height:44px}
+@keyframes fin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){dialog.focus,.fstep.in{animation:none}.fdots i{transition:none}}
