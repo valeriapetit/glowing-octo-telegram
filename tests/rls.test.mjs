@@ -53,6 +53,16 @@ test("meetings and points to raise are private too", async () => {
   assert.equal((await as(A, "select meeting_id from meeting_points")).rows[0].meeting_id, null, "deleting a meeting keeps its points");
 });
 
+test("my renovation log is private, and costs can't go negative", async () => {
+  assert.ok((await as("anon", "select * from renovations")).error);
+  assert.ok(!(await as(A, `insert into renovations(user_id, title, done_on, who, cost) values ('${A}', 'Peinture', '2026-05-01', 'Moi', 350.5)`)).error);
+  assert.ok((await as(B, `insert into renovations(user_id, title) values ('${A}', 'x')`)).error, "B can't add to A's log");
+  assert.deepEqual((await as(B, "select * from renovations")).rows, [], "B can't see A's log");
+  assert.equal((await as(B, "delete from renovations returning id")).rows.length, 0, "B can't delete A's log");
+  assert.ok((await as(A, `insert into renovations(user_id, title, cost) values ('${A}', 'x', -1)`)).error, "negative cost refused");
+  assert.ok((await as(A, `insert into renovations(user_id, title) values ('${A}', '')`)).error, "a title is needed");
+});
+
 test("my team (associates) is private, and only known roles are allowed", async () => {
   assert.ok((await as("anon", "select * from associates")).error);
   assert.ok(!(await as(A, `insert into associates(user_id, role, name, phone) values ('${A}', 'inspector', 'Julie', '514 555-0101')`)).error);

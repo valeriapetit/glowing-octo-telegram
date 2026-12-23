@@ -13,7 +13,7 @@ const list = v => Array.isArray(v) ? v.filter(x => x && typeof x === "object").s
 export function makeBackup(S, version) {
   const strip = r => { if (!r) return r; const { user_id, ...rest } = r; return rest; };
   return { app: APP, format: 1, version, saved: new Date().toISOString(),
-    home: strip(S.home), appl: S.appl.map(strip), meet: S.meet.map(strip), pts: S.pts.map(strip), team: S.team.map(strip) };
+    home: strip(S.home), appl: S.appl.map(strip), meet: S.meet.map(strip), pts: S.pts.map(strip), team: S.team.map(strip), reno: (S.reno || []).map(strip) };
 }
 
 // Read a file back. Only the fields the app knows are kept, each checked; anything else is dropped.
@@ -44,6 +44,9 @@ export function readBackup(text) {
     team: list(d.team).map(a => ({ id: id(a.id) || String(Math.random()).slice(2), role: a.role, name: str(a.name, 100),
       phone: str(a.phone, 40), email: str(a.email, 200), created_at: typeof a.created_at === "string" ? a.created_at.slice(0, 40) : new Date().toISOString() }))
       .filter(a => ROLES.includes(a.role) && a.name),
+    reno: list(d.reno).map(r => { const c = Number(r.cost); return { id: id(r.id) || String(Math.random()).slice(2), title: str(r.title, 120), done_on: day(r.done_on),
+      who: str(r.who, 100), cost: r.cost != null && Number.isFinite(c) && c >= 0 && c < 1e8 ? Math.round(c * 100) / 100 : null, note: str(r.note, 1000),
+      created_at: typeof r.created_at === "string" ? r.created_at.slice(0, 40) : new Date().toISOString() }; }).filter(r => r.title),
   };
 }
 

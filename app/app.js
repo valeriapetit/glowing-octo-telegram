@@ -13,7 +13,7 @@ import { openFocus } from "./focus.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.24";
+const VERSION = "alpha 0.25";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -40,7 +40,7 @@ const fmt = d => { const s = (typeof d === "string" ? parse(d) : d).toLocaleDate
 const fmtShort = d => d.toLocaleDateString(loc(), { day: "numeric", month: "short" });
 
 // ---------- data: Supabase when configured, this device when in demo mode ----------
-let sb = null, user = null, teamOff = false;
+let sb = null, user = null, teamOff = false, renoOff = false;
 const local = () => !user; // not signed in: data lives on this device only
 // The sign-in library is only downloaded when it's needed: coming back from Google,
 // already signed in on this phone, or tapping "Continue with Google". Trial visitors load nothing extra.
@@ -94,9 +94,9 @@ async function signInWithEmail(form) {
 }
 // First sign-in on a phone that was used in trial mode: move what's there into the new account, so nothing is typed twice.
 async function moveLocalData() {
-  const h = mem.get("home", null), appl = mem.get("appl", []), meet = mem.get("meet", []), pts = mem.get("pts", []), team = mem.get("team", []);
-  if (!h && !appl.length && !meet.length && !pts.length && !team.length) return;
-  if (S.home || S.appl.length || S.meet.length || S.pts.length || S.team.length) return; // the account already has data: leave both alone
+  const h = mem.get("home", null), appl = mem.get("appl", []), meet = mem.get("meet", []), pts = mem.get("pts", []), team = mem.get("team", []), reno = mem.get("reno", []);
+  if (!h && !appl.length && !meet.length && !pts.length && !team.length && !reno.length) return;
+  if (S.home || S.appl.length || S.meet.length || S.pts.length || S.team.length || S.reno.length) return; // the account already has data: leave both alone
   const clean = ({ id, user_id, created_at, ...r }) => ({ ...r, user_id: user.id });
   if (h) ok(await sb.from("homes").upsert(clean(h), { onConflict: "user_id" }));
   if (appl.length) ok(await sb.from("appliances").insert(appl.map(clean)));
@@ -104,7 +104,8 @@ async function moveLocalData() {
   for (const m of meet) ids[m.id] = ok(await sb.from("meetings").insert(clean(m)).select("id").single()).id;
   if (pts.length) ok(await sb.from("meeting_points").insert(pts.map(p => ({ ...clean(p), meeting_id: ids[p.meeting_id] ?? null }))));
   if (team.length && !teamOff) ok(await sb.from("associates").insert(team.map(clean)));
-  for (const k of ["home", "appl", "meet", "pts", ...(teamOff ? [] : ["team"])]) localStorage.removeItem("hsh." + k);
+  if (reno.length && !renoOff) ok(await sb.from("renovations").insert(reno.map(clean)));
+  for (const k of ["home", "appl", "meet", "pts", ...(teamOff ? [] : ["team"]), ...(renoOff ? [] : ["reno"])]) localStorage.removeItem("hsh." + k);
   return true;
 }
 const ok = ({ data, error }) => { if (error) throw error; return data; };
@@ -145,10 +146,20 @@ const store = {
   },
   saveMate: a => saveRow("associates", "team", a),
   deleteMate: id => deleteRow("associates", "team", id),
+  // Renovation log (HSH-42): same idea, its table may not be on the database yet.
+  async renos() {
+    const byDate = a => a.sort((x, y) => String(y.done_on ?? "").localeCompare(String(x.done_on ?? "")) || String(y.created_at ?? "").localeCompare(String(x.created_at ?? "")));
+    if (local()) return byDate(mem.get("reno", []));
+    const r = await sb.from("renovations").select("*");
+    renoOff = !!r.error; return r.error ? [] : byDate(r.data);
+  },
+  saveReno: r => saveRow("renovations", "reno", r),
+  deleteReno: id => deleteRow("renovations", "reno", id),
   // "Delete my data": everything this person saved (home, appliances, meetings, points).
   async wipe() {
-    if (local()) { for (const k of ["home", "appl", "meet", "pts", "team"]) localStorage.removeItem("hsh." + k); return; }
+    if (local()) { for (const k of ["home", "appl", "meet", "pts", "team", "reno"]) localStorage.removeItem("hsh." + k); return; }
     if (!teamOff) ok(await sb.from("associates").delete().eq("user_id", user.id));
+    if (!renoOff) ok(await sb.from("renovations").delete().eq("user_id", user.id));
     for (const tb of ["meeting_points", "meetings", "appliances", "homes"]) ok(await sb.from(tb).delete().eq("user_id", user.id));
   },
 };
@@ -174,7 +185,7 @@ async function deleteRow(table, key, id) {
 }
 
 // ---------- state ----------
-let tab = "cal", S = { home: null, appl: [], sources: [], yearly: [], meet: [], pts: [], team: [] }, editing = null, editMeet = null, ideasOpen = false, selAppl = null, flash = "", tipOpen = false, invView = "items", teamSel = null, teamEdit = false, pending = null, bkOpen = false;
+let tab = "cal", S = { home: null, appl: [], sources: [], yearly: [], meet: [], pts: [], team: [], reno: [] }, editing = null, editMeet = null, ideasOpen = false, selAppl = null, flash = "", tipOpen = false, invView = "items", teamSel = null, teamEdit = false, renoEdit = null, pending = null, bkOpen = false;
 const srcById = id => S.sources.find(s => s.id === id);
 
 function legalWarranty(a) {
@@ -304,8 +315,8 @@ function viewHome() {
 }
 
 // Items | Team: two views of one inventory, so the team adds no new tab (HSH-69).
-const invTabs = () => `<div class="seg" role="tablist" aria-label="${esc(t("inv_title"))}">${["items", "team"].map(v =>
-  `<button role="tab" data-inv="${v}" aria-selected="${invView === v}" class="${invView === v ? "on" : ""}">${t("inv_tab_" + v)}${v === "team" && S.team.length ? ` <span class="mut">${S.team.length}</span>` : ""}</button>`).join("")}</div>`;
+const invTabs = () => `<div class="seg" role="tablist" aria-label="${esc(t("inv_title"))}">${["items", "team", "reno"].map(v =>
+  `<button role="tab" data-inv="${v}" aria-selected="${invView === v}" class="${invView === v ? "on" : ""}">${t("inv_tab_" + v)}${v === "team" && S.team.length ? ` <span class="mut">${S.team.length}</span>` : ""}${v === "reno" && S.reno.length ? ` <span class="mut">${S.reno.length}</span>` : ""}</button>`).join("")}</div>`;
 function viewTeam() {
   const sl = slots(S.team), key = x => x.a ? x.a.id : "role:" + x.role;
   const cur = sl.find(x => key(x) === teamSel) || (teamSel ? null : sl.find(x => x.a)) || null;
@@ -333,8 +344,30 @@ function viewTeam() {
     ${teamOff ? `<div class="c w">${t("team_off")}</div>` : ""}
     <div class="inv team">${sl.map(slot).join("")}</div>${fiche}`;
 }
+// Renovation log (HSH-42): what was done, when, by whom, for how much. Newest first.
+const money = n => Number(n).toLocaleString(loc(), { style: "currency", currency: "CAD", maximumFractionDigits: Number(n) % 1 ? 2 : 0 });
+function viewReno() {
+  const e = renoEdit ? S.reno.find(r => r.id === renoEdit) : null, r = e || {};
+  const total = S.reno.reduce((a, x) => a + (Number(x.cost) || 0), 0);
+  const card = x => `<div class="c reno" id="reno-${esc(x.id)}"><div class="rh"><span class="ic" aria-hidden="true">🔨</span><div><b>${esc(x.title)}</b>
+      <div class="mut">${[x.done_on && fmt(x.done_on), x.who && esc(x.who)].filter(Boolean).join(" · ")}</div></div>${x.cost != null && x.cost !== "" ? `<span class="chip">${money(x.cost)}</span>` : ""}</div>
+      ${x.note ? `<p class="small">${esc(x.note)}</p>` : ""}
+      <button class="link" data-redit="${esc(x.id)}">${t("edit")}</button><button class="link" data-rdel="${esc(x.id)}">${t("del")}</button></div>`;
+  return `<h2>🎒 ${t("inv_title")}</h2>${invTabs()}<p class="mut">${t("reno_sub")}</p>
+    ${renoOff ? `<div class="c w">${t("reno_off")}</div>` : ""}
+    ${S.reno.length ? `${total ? `<p class="small mut">${t("reno_total", money(total), S.reno.length)}</p>` : ""}${S.reno.map(card).join("")}` : `<p class="mut">${t("reno_none")}</p>`}
+    ${renoOff ? "" : `<fieldset id="renoForm"><legend>${e ? t("edit") : t("reno_add")}</legend><div class="fm">
+      <label>${t("reno_what")}<input id="r_title" maxlength="120" autocomplete="off" placeholder="${esc(t("reno_what_ph"))}" value="${esc(r.title ?? "")}"></label>
+      <label>${t("reno_when")}<input id="r_done_on" type="date" value="${esc(r.done_on ?? "")}"></label>
+      <div class="row2"><label>${t("reno_who")}<input id="r_who" maxlength="100" autocomplete="off" placeholder="${esc(t("optional_ph"))}" value="${esc(r.who ?? "")}"></label>
+      <label>${t("reno_cost")}<input id="r_cost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="${esc(t("optional_ph"))}" value="${esc(r.cost ?? "")}"></label></div>
+      <label>${t("reno_note")}<textarea id="r_note" maxlength="1000" rows="2" placeholder="${esc(t("optional_ph"))}">${esc(r.note ?? "")}</textarea></label></div>
+      <p><button class="p" id="saveReno" ${e ? `data-id="${esc(e.id)}"` : ""}>${t("save")}</button>${e ? ` <button class="ghost" id="cancelReno">${t("cancel")}</button>` : ""}
+      <span class="ok" role="status">${esc(flash)}</span></p></fieldset>`}`;
+}
 function viewAppl() {
   if (invView === "team") return viewTeam();
+  if (invView === "reno") return viewReno();
   const e = editing ? S.appl.find(a => a.id === editing) : null, a = e || {};
   const today = day0(), cov = x => coverage(x, legalWarranty(x), today);
   const sel = S.appl.find(x => x.id === selAppl) || (S.appl.length ? pickDefault(S.appl, cov) : null);
@@ -389,6 +422,7 @@ function printSummary() {
       lw && t("legal_warranty", fmt(lw.until), lw.years).replace(/<[^>]+>/g, ""), a.note].filter(Boolean).map(esc).join("<br>")}</td></tr>`; }).join("");
   const meet = S.meet.map(m => `<tr><th>${m.date ? fmt(m.date) : ""}</th><td>${esc(meetTitle(m))}${m.place ? `<br>📍 ${esc(m.place)}` : ""}${m.notes ? `<br>📝 ${esc(m.notes)}` : ""}</td></tr>`).join("");
   const pts = S.pts.map(p => `<li>${p.raised ? "✓" : "○"} ${esc(p.text)}${p.answer ? ` — ${esc(p.answer)}` : ""}</li>`).join("");
+  const reno = S.reno.map(x => `<tr><th>${x.done_on ? fmt(x.done_on) : ""}</th><td>${esc(x.title)}${x.who ? ` · ${esc(x.who)}` : ""}${x.cost != null ? ` · ${money(x.cost)}` : ""}${x.note ? `<br>${esc(x.note)}` : ""}</td></tr>`).join("");
   const team = S.team.map(a => `<tr><th>${t("role_" + a.role)}</th><td>${esc(a.name)}${a.phone ? `<br>${esc(a.phone)}` : ""}${a.email ? `<br>${esc(a.email)}` : ""}</td></tr>`).join("");
   const el = document.createElement("section");
   el.id = "print";
@@ -399,6 +433,7 @@ function printSummary() {
     ${sec("🎒 " + t("inv_tab_items"), appl && `<table>${appl}</table>`)}
     ${sec("🗳️ " + t("meet_title"), (meet && `<table>${meet}</table>`) + (pts && `<h3>✋ ${t("pts_title")}</h3><ul>${pts}</ul>`))}
     ${sec("🤝 " + t("inv_tab_team"), team && `<table>${team}</table>`)}
+    ${sec("🔨 " + t("inv_tab_reno"), reno && `<table>${reno}</table>`)}
     <p class="pm">${t("footer")}</p>`;
   document.getElementById("print")?.remove();
   document.body.append(el);
@@ -486,7 +521,7 @@ function chrome() {
   $("#tagline").textContent = t("tagline");
   $("#lang").textContent = lang === "fr" ? "EN" : "FR";
   // HSH-76: trial mode only, once a few things are entered: one quiet "keep a copy?" line, until used or closed.
-  const entries = S.appl.length + S.meet.length + S.pts.length + S.team.length + (S.home && (S.home.name || S.home.city || S.home.purchase_date || S.home.mortgage_renewal || S.home.insurance_renewal) ? 1 : 0);
+  const entries = S.appl.length + S.meet.length + S.pts.length + S.team.length + S.reno.length + (S.home && (S.home.name || S.home.city || S.home.purchase_date || S.home.mortgage_renewal || S.home.insurance_renewal) ? 1 : 0);
   const nudge = local() && entries >= 3 && !mem.get("bkNudge", false);
   $("#foot").innerHTML = `${nudge ? `<p class="nudge">💾 ${t("bk_nudge")} <button class="link" id="nudgeGo" type="button">${t("bk_nudge_go")}</button><button class="link nx" id="nudgeX" type="button" aria-label="${esc(t("close"))}">✕</button></p>` : ""}${local() ? `<p class="trialine">${t(HAS_BACKEND ? "trial_short" : "demo")}${HAS_BACKEND ? ` <button class="link" data-go="home">${t("trial_save")}</button>` : ""}</p>` : ""}
     ${user ? `<div>${esc(t("signed_in_as", user.email))} · <button class="link" id="signout">${t("signout")}</button></div>` : ""}
@@ -599,9 +634,9 @@ document.addEventListener("click", async ev => {
   if (el.id === "bkGo") {
     const d = pending; pending = null;
     await guard(async () => {
-      await store.wipe(); S.home = null; S.appl = []; S.meet = []; S.pts = []; S.team = [];
+      await store.wipe(); S.home = null; S.appl = []; S.meet = []; S.pts = []; S.team = []; S.reno = [];
       if (d.home) mem.set("home", d.home);
-      for (const [k, v] of [["appl", d.appl], ["meet", d.meet], ["pts", d.pts], ["team", d.team]]) mem.set(k, v);
+      for (const [k, v] of [["appl", d.appl], ["meet", d.meet], ["pts", d.pts], ["team", d.team], ["reno", d.reno]]) mem.set(k, v);
       if (user) await moveLocalData(); // signed in: the copy goes into the account (and leaves the phone)
       flash = t("bk_done"); bkOpen = false; await start();
     });
@@ -634,6 +669,23 @@ document.addEventListener("click", async ev => {
   if (el.dataset.tdel) {
     if (!el.dataset.armed) { el.dataset.armed = "1"; el.textContent = t("sure_delete"); el.classList.add("danger"); return; }
     await guard(async () => { await store.deleteMate(el.dataset.tdel); S.team = await store.team(); teamSel = null; draw(); });
+    return;
+  }
+  // renovation log (HSH-42)
+  if (el.dataset.redit) { renoEdit = el.dataset.redit; draw(); $("#renoForm")?.scrollIntoView({ block: "center" }); $("#r_title")?.focus({ preventScroll: true }); return; }
+  if (el.id === "cancelReno") { renoEdit = null; draw(); return; }
+  if (el.id === "saveReno") {
+    const v = id => $("#r_" + id).value.trim() || null;
+    if (!v("title")) { $("#r_title").focus(); return; }
+    const c = v("cost"), cost = c == null ? null : Math.round(Math.max(0, Number(c.replace(",", "."))) * 100) / 100;
+    const r = { title: v("title"), done_on: v("done_on"), who: v("who"), cost: Number.isFinite(cost) ? cost : null, note: v("note") };
+    if (el.dataset.id) r.id = el.dataset.id;
+    await guard(async () => { await store.saveReno(r); S.reno = await store.renos(); renoEdit = null; flash = t("saved"); draw(); flash = ""; });
+    return;
+  }
+  if (el.dataset.rdel) {
+    if (!el.dataset.armed) { el.dataset.armed = "1"; el.textContent = t("sure_delete"); el.classList.add("danger"); return; }
+    await guard(async () => { await store.deleteReno(el.dataset.rdel); S.reno = await store.renos(); renoEdit = null; draw(); });
     return;
   }
   if (el.id === "saveAppl") {
@@ -685,7 +737,7 @@ document.addEventListener("click", async ev => {
     await guard(async () => {
       await store.wipe();
       const { error } = await sb.rpc("delete_my_account");
-      S.home = null; S.appl = []; S.meet = []; S.pts = []; S.team = [];
+      S.home = null; S.appl = []; S.meet = []; S.pts = []; S.team = []; S.reno = [];
       if (error) { flash = t("close_acct_later"); draw(); return; }
       flash = t("close_acct_done"); await sb.auth.signOut(); // signing out redraws the app in trial mode
       if (user) { user = null; await start(); }
@@ -695,7 +747,7 @@ document.addEventListener("click", async ev => {
   if (el.dataset.mdel || el.dataset.pdel || el.id === "wipe") { // tap once: "Sure?" — tap again: delete
     if (!el.dataset.armed) { el.dataset.armed = "1"; el.textContent = t(el.id === "wipe" ? "wipe_sure" : "sure_delete"); el.classList.add("danger"); return; }
     if (el.id === "wipe") {
-      await guard(async () => { await store.wipe(); S.home = null; S.appl = []; S.meet = []; S.pts = []; S.team = []; draw(); $("#msg").textContent = t("wipe_done"); });
+      await guard(async () => { await store.wipe(); S.home = null; S.appl = []; S.meet = []; S.pts = []; S.team = []; S.reno = []; draw(); $("#msg").textContent = t("wipe_done"); });
       return;
     }
     await guard(async () => {
@@ -743,7 +795,7 @@ async function guard(fn) {
 // ---------- start ----------
 async function start() {
   try {
-    const load = async () => { [S.sources, S.yearly, S.home, S.appl, S.meet, S.pts, S.team] = await Promise.all([store.sources(), store.yearly(), store.home(), store.appliances(), store.meetings(), store.points(), store.team()]); };
+    const load = async () => { [S.sources, S.yearly, S.home, S.appl, S.meet, S.pts, S.team, S.reno] = await Promise.all([store.sources(), store.yearly(), store.home(), store.appliances(), store.meetings(), store.points(), store.team(), store.renos()]); };
     await load();
     if (user && await moveLocalData()) await load();
   } catch (e) { console.error(e); $("#v").innerHTML = `<div class="c w">${t("load_error")}</div>`; chrome(); return; }

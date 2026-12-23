@@ -96,6 +96,19 @@ create table if not exists public.associates (
 );
 create index if not exists associates_user_idx on public.associates(user_id);
 
+-- Renovation log (HSH-42): what was done, when, by whom, for how much.
+create table if not exists public.renovations (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  title       text not null check (length(title) between 1 and 120),
+  done_on     date,
+  who         text check (length(who) <= 100),
+  cost        numeric(10,2) check (cost >= 0 and cost < 100000000),
+  note        text check (length(note) <= 1000),
+  created_at  timestamptz not null default now()
+);
+create index if not exists renovations_user_idx on public.renovations(user_id);
+
 -- 5. The locks (Row Level Security). Turned on for every table.
 alter table public.sources          enable row level security;
 alter table public.yearly_reminders enable row level security;
@@ -104,6 +117,7 @@ alter table public.appliances       enable row level security;
 alter table public.meetings         enable row level security;
 alter table public.meeting_points   enable row level security;
 alter table public.associates       enable row level security;
+alter table public.renovations      enable row level security;
 
 -- Only SIGNED-IN people may read sources and yearly dates, so nobody can download the
 -- whole source map with the public key alone. Nobody can change them from the app
@@ -128,15 +142,18 @@ create policy "own meetings" on public.meetings for all to authenticated
 drop policy if exists "own team" on public.associates;
 create policy "own team" on public.associates for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+drop policy if exists "own renovations" on public.renovations;
+create policy "own renovations" on public.renovations for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 drop policy if exists "own points" on public.meeting_points;
 create policy "own points" on public.meeting_points for all to authenticated
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()) and (meeting_id is null or exists (
     select 1 from public.meetings m where m.id = meeting_id and m.user_id = (select auth.uid()))));
 
-revoke all on public.sources, public.yearly_reminders, public.homes, public.appliances, public.meetings, public.meeting_points, public.associates from anon;
+revoke all on public.sources, public.yearly_reminders, public.homes, public.appliances, public.meetings, public.meeting_points, public.associates, public.renovations from anon;
 grant select on public.sources, public.yearly_reminders to authenticated;
-grant select, insert, update, delete on public.homes, public.appliances, public.meetings, public.meeting_points, public.associates to authenticated;
+grant select, insert, update, delete on public.homes, public.appliances, public.meetings, public.meeting_points, public.associates, public.renovations to authenticated;
 
 -- HSH-21: "Close my account". Deletes the signed-in person's own sign-in record, and with it every
 -- row above (on delete cascade). It can only ever touch the caller's own id; nobody signed out can run it.

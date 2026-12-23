@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.24/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.25/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.24");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.25");
   assert.deepEqual(errors, []);
 });
 
@@ -397,6 +397,7 @@ test("save a copy: download a backup, restore it (after asking), print a clean s
   await page.fill("#h_name", "Le Rosemont"); await page.click("#saveHome");
   await page.click("[data-go=appl]"); await page.click("[data-inv=team]"); await page.click("[data-tsel='role:notary']");
   await page.fill("#t_name", "Me Roy"); await page.click("#saveTeam");
+  await page.click("[data-inv=reno]"); await page.fill("#r_title", "Plancher de la cuisine"); await page.fill("#r_cost", "1200"); await page.click("#saveReno");
   await page.click("[data-go=home]");
   await page.click("#bkD summary");
   const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#bkSave")]);
@@ -405,7 +406,7 @@ test("save a copy: download a backup, restore it (after asking), print a clean s
   // print: a summary with the home and the team, nothing else on the page
   await page.evaluate(() => { window.print = () => { window.__printed = document.querySelector("#print")?.textContent; }; });
   await page.click("#bkPrint");
-  assert.match(await page.evaluate(() => window.__printed), /Le Rosemont[\s\S]*Notaire[\s\S]*Me Roy/);
+  assert.match(await page.evaluate(() => window.__printed), /Le Rosemont[\s\S]*Notaire[\s\S]*Me Roy[\s\S]*Plancher de la cuisine/);
   // wipe, then restore
   await page.click(".install summary >> text=Effacer"); await page.click("#wipe"); await page.click("#wipe");
   await page.click("#bkD summary");
@@ -419,7 +420,30 @@ test("save a copy: download a backup, restore it (after asking), print a clean s
   assert.equal(await page.inputValue("#h_name"), "Le Rosemont");
   await page.click("[data-go=appl]"); await page.click("[data-inv=team]");
   assert.match(await page.textContent(".inv.team"), /Me Roy/);
+  await page.click("[data-inv=reno]"); assert.match(await page.textContent("main"), /Plancher de la cuisine/);
   assert.deepEqual(errors, []);
+});
+
+test("renovation log (HSH-42): add, see the total, edit, delete; fits a small phone", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  const { page, errors, ctx } = await phone("iPhone SE");
+  await page.click("[data-stage=owner]"); await page.click("[data-go=appl]"); await page.click("[data-inv=reno]");
+  assert.match(await page.textContent("main"), /Rien encore/);
+  await page.click("#saveReno"); assert.equal(await page.evaluate(() => document.activeElement.id), "r_title", "a title is needed: the field gets the focus");
+  await page.fill("#r_title", "Peinture du salon"); await page.fill("#r_done_on", "2026-05-02"); await page.fill("#r_who", "Moi"); await page.fill("#r_cost", "350.50"); await page.click("#saveReno");
+  await page.fill("#r_title", "Robinet de la salle de bain, remplacé par un plombier certifié avec un très long nom d'entreprise"); await page.fill("#r_done_on", "2026-09-10"); await page.fill("#r_cost", "1200"); await page.click("#saveReno");
+  const cards = await page.locator(".c.reno b").allTextContents();
+  assert.match(cards[0], /Robinet/, "newest first"); assert.match(cards[1], /Peinture/);
+  assert.match(await page.textContent("main"), /Total\u00a0: 1\s?550,50\s?\$ pour 2 projets/);
+  assert.match(await page.textContent("[data-inv=reno]"), /2/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scroll");
+  await page.locator("[data-redit]").nth(1).click(); assert.equal(await page.inputValue("#r_title"), "Peinture du salon");
+  await page.fill("#r_title", "Peinture du salon et du couloir"); await page.click("#saveReno");
+  assert.match((await page.locator(".c.reno b").allTextContents())[1], /couloir/);
+  const del = page.locator("[data-rdel]").first(); await del.click(); await page.locator("[data-rdel]").first().click();
+  assert.equal(await page.locator(".c.reno").count(), 1);
+  await page.reload(); await page.click("[data-go=appl]"); await page.click("[data-inv=reno]");
+  assert.equal(await page.locator(".c.reno").count(), 1, "kept on this phone");
+  assert.deepEqual(errors, []); await ctx.close();
 });
 
 test("add to calendar: a date card, every upcoming date, and a quest appointment with a time", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
@@ -484,14 +508,14 @@ test("anonymous 👍 👎: one quiet question after a quest step, once per versi
   await page.route("**/rest/v1/feedback_events", r => { sent.push({ body: r.request().postDataJSON(), h: r.request().headers() }); r.fulfill({ status: 201, body: "" }); });
   await page.goto(URL_); await page.waitForSelector("main h2");
   await page.waitForFunction(() => true); await page.waitForTimeout(300);
-  assert.deepEqual(sent.map(x => x.body), [{ app: "hsh", version: "alpha 0.24", screen: "open", kind: "use", vote: null }], "one 'used today' tick");
+  assert.deepEqual(sent.map(x => x.body), [{ app: "hsh", version: "alpha 0.25", screen: "open", kind: "use", vote: null }], "one 'used today' tick");
   await page.reload(); await page.waitForSelector("main h2"); await page.waitForTimeout(300);
   assert.equal(sent.length, 1, "once a day, not once per visit");
   await page.click("[data-stage=buying]"); await page.click("#nextStep"); await page.waitForSelector(".vote", { timeout: 5000 });
   assert.equal(sent.length, 1, "asking sends nothing");
   await page.click(".vote [data-v='-1']"); await page.waitForSelector(".vote a");
   assert.match(await page.getAttribute(".vote a", "href"), /jotform/, "a thumbs down offers the report form, optional");
-  assert.deepEqual(sent[1].body, { app: "hsh", version: "alpha 0.24", screen: "quest/preapproval", kind: "vote", vote: -1 });
+  assert.deepEqual(sent[1].body, { app: "hsh", version: "alpha 0.25", screen: "quest/preapproval", kind: "vote", vote: -1 });
   assert.ok(!JSON.stringify(sent.map(x => x.body)).match(/user|device|Mozilla|iPhone|@/), "nothing about the person or the phone");
   await page.click("[data-go=home]"); await page.click("[data-go=cal]"); await page.click("#nextStep"); await page.waitForTimeout(3000);
   assert.equal(await page.locator(".vote button").count(), 0, "asked once per version");
