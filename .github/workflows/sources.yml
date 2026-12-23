@@ -1,0 +1,29 @@
+# Weekly official-source check (HSH-43). Read-only: the app never changes by itself.
+# Every Tuesday it opens each official source page and asks: does it still answer, did it move,
+# does it say it changed since we checked? If something needs a look, it opens (or updates)
+# one GitHub issue labelled "source-check". A person reviews, then updates app/seed.js.
+name: weekly source check
+on:
+  schedule: [{ cron: "23 12 * * 2" }]
+  workflow_dispatch:
+permissions: { contents: read, issues: write }
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - id: check
+        run: node scripts/check-sources.mjs
+        env: { REPORT: source-report.md }
+      - run: cat source-report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Open or update the review issue
+        if: steps.check.outputs.need != '0'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh label create source-check --color FBCA04 --description "Weekly official-source check" 2>/dev/null || true
+          open=$(gh issue list --label source-check --state open --json number -q '.[0].number')
+          if [ -n "$open" ]; then gh issue comment "$open" --body-file source-report.md
+          else gh issue create --title "Sources to review (weekly check)" --label source-check --body-file source-report.md; fi
