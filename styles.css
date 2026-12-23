@@ -535,3 +535,7 @@ dialog.focus h2{font-size:30px;line-height:1.12;letter-spacing:-.025em;margin:8p
 .fstep .link{margin:0;font-size:16px;min-height:44px}
 @keyframes fin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){dialog.focus,.fstep.in{animation:none}.fdots i{transition:none}}
+/* HSH-42: renovation log */
+.c.reno .rh{display:flex;align-items:flex-start;gap:10px}.c.reno .rh>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.c.reno .rh .ic{font-size:24px;line-height:1.2}.c.reno .chip{align-self:center}
+#renoForm .row2{margin:0}#renoForm .row2 label{flex:1;min-width:0}
