@@ -7,12 +7,12 @@ const APPT = ["preapproval", "inspection", "notary"]; // steps that are an appoi
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const STEPS = ["preapproval", "visits", "offer", "inspection", "financing", "notary"];
 
-// Clé, the guide (one line weight, one green accent, from the design book).
-export const CLE = `<svg class="cle" viewBox="0 0 140 170" width="96" height="117" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-<circle cx="70" cy="56" r="40"/><circle cx="56" cy="52" r="8"/><circle cx="84" cy="52" r="8"/><path d="M64 52h12"/>
-<path d="M54 68c6 5 11 4 16 0c5 4 10 5 16 0"/><path d="M60 80c6 4 14 4 20 0"/>
-<path d="M50 98c13 7 27 7 40 0" stroke="var(--acc)" stroke-width="8"/>
-<path d="M70 100v62"/><path d="M70 132h16v10"/><path d="M70 150h11"/></svg>`;
+// The quest pin: the same pin as the app icon (logo B), in the app's line style. It replaces Clé.
+export const PIN = `<svg class="pin" viewBox="0 0 120 150" width="96" height="120" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<ellipse cx="60" cy="140" rx="16" ry="5" fill="currentColor" fill-opacity=".12" stroke="none"/>
+<path d="M60 132C38 108 14 80 14 54A46 46 0 0 1 106 54C106 80 82 108 60 132Z" fill="var(--card)"/>
+<path d="M38 58L60 40L82 58M45 52V78H75V52" stroke="var(--acc)" stroke-width="7"/>
+<circle cx="60" cy="64" r="5" fill="#f2b25c" stroke="none"/></svg>`;
 
 const LOCK = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>`;
 
@@ -29,9 +29,9 @@ const XP = 100;
 const Y = y => Math.round(10 + (y - 10) * 0.82), H = 256, TOP = 42; // TOP: a clear band above the map for the level pill (HSH-66)
 const PTS = [[48, 262], [150, 268], [262, 242], [238, 178], [128, 170], [62, 118], [176, 84], [272, 46]].map(([x, y]) => [x, Y(y)]);
 const up = y0 => `transform="translate(0 ${Y(y0) - y0})"`; // move a sketch drawn at y0 to its squeezed spot
-// Where Clé stands: just above the zone; at the Door, beside it so the building stays visible.
+// Where the pin stands: just above the zone; at the Door, beside it so the building stays visible.
 const TOK = PTS.map(([x, y], i) => i === 6 ? [x - 34, y - 8] : i === 2 ? [x + 27, y - 4] : [x, y - 31]);
-let shownAt = null, listOpen = false, drawnOnce = false, plusOpen = false; // where Clé stood the last time the map was drawn, so it can walk to the new spot
+let shownAt = null, listOpen = false, drawnOnce = false, plusOpen = false; // where the pin stood the last time the map was drawn, so it can walk to the new spot
 
 // A smooth path through the points (Catmull-Rom turned into curves), one piece per segment.
 function seg(i) {
@@ -41,7 +41,7 @@ function seg(i) {
   return `M${p1}C${c1} ${c2} ${p2}`;
 }
 const CHECK = `<path d="M-5 0l3.5 3.5L5-4" class="ck"/>`;
-// Little landmarks, one per zone (same line weight as Clé).
+// Little landmarks, one per zone (same line weight as the pin).
 const MARKS = `<g class="mk">
   <g ${up(250)}><path pathLength="1" d="M6 250q18-24 36 0q14-16 28 0"/></g>
   <g transform="translate(118 -16)"><path pathLength="1" d="M184 262l8-18 8 18zM198 258l7-15 7 15zM176 254l6-13 6 13M192 262v5M205 258v5"/></g>
@@ -49,7 +49,13 @@ const MARKS = `<g class="mk">
   <g ${up(180)}><path pathLength="1" d="M276 186v-11a13 13 0 0 1 26 0v11"/></g>
   <g transform="translate(-8 ${Y(110) - 110})"><path pathLength="1" d="M16 106l18-12 18 12zM20 106v14M30 106v14M40 106v14M48 106v14M14 121h40"/></g>
 </g>`;
-const BOSS = `<g class="bossb" transform="translate(16 ${Y(72) - 72})"><path pathLength="1" d="M140 72V34l20-12 20 12v38"/><path pathLength="1" d="M148 42h6M166 42h6M148 54h6M166 54h6"/><path pathLength="1" d="M160 22v-8l9 4-9 4"/></g>`;
+// La Porte (the last step): a front door with a warm fan window, the same amber as the app icon.
+const BOSS = `<g class="bossb" transform="translate(0 ${Y(72) - 72 + 11})">
+  <path class="dfill" d="M162 56V30A14 14 0 0 1 190 30V56Z"/><path class="wfill" d="M162 30A14 14 0 0 1 190 30Z"/>
+  <path pathLength="1" d="M150 56V26A26 26 0 0 1 202 26V56"/>
+  <path pathLength="1" d="M162 56V30A14 14 0 0 1 190 30V56M162 30H190M176 16V56"/>
+  <path pathLength="1" d="M176 30L168.5 20M176 30L183.5 20M166 36h6v9h-6zM180 36h6v9h-6zM173 49h.1M179 49h.1"/>
+  <path pathLength="1" d="M141 22v4M138 26h6l-1 9h-4zM139 35h4M146 56h60"/></g>`;
 const FOG = `<g class="fogz" ${up(46)}><path d="M214 70q-10-16 8-22q2-18 22-14q10-16 30-6q20-8 28 10q22 2 18 22q10 14-8 22H222q-16 0-8-12z"/></g>`;
 
 // KAN-35: labels are plain page text on a small solid capsule, laid over the drawing.
@@ -63,7 +69,7 @@ function mapSvg(t, n) {
     labels.push(lab(st, Math.max(40, Math.min(300, x)), Math.min(y + 27, H - 14), t("mz_" + s))); // HSH-74: short labels; the full zone name is on the card
     return `<g class="nd ${st}" transform="translate(${x} ${y})"><circle r="13"/>${st === "done" ? CHECK : `<text class="num" y="4.5">${i + 1}</text>`}</g>`;
   }).join("");
-  // HSH-67: the finished road draws itself: all of it the first time the map opens, then only the new stretch, in step with Clé.
+  // HSH-67: the finished road draws itself: all of it the first time the map opens, then only the new stretch, in step with the pin.
   const fresh = i => shownAt !== null && i >= shownAt && i < n;
   const segs = PTS.slice(0, -1).map((_, i) => `<path class="road ${i < n ? "done" : i === 7 - 1 ? "fogroad" : ""}${fresh(i) ? " fresh" : ""}" ${i < n ? `pathLength="1" style="--i:${i}"` : ""} d="${seg(i)}"/>`).join("");
   const first = !drawnOnce; drawnOnce = true;
@@ -77,7 +83,7 @@ function mapSvg(t, n) {
     <g class="lockz" transform="translate(${fx} ${fy + 2})"><rect x="-8" y="-2" width="16" height="12" rx="3"/><path d="M-5-2v-4a5 5 0 0 1 10 0v4"/></g>
     ${nodes}
     <g class="token" data-at="${n}" style="transform:translate(${TOK[shownAt ?? n][0]}px,${TOK[shownAt ?? n][1]}px)">
-      <path d="M0 11v8" class="stem"/><circle r="11" class="head"/><circle cx="-4" cy="-1" r="2.2" class="eye"/><circle cx="4" cy="-1" r="2.2" class="eye"/><path d="M-4 4q4 3 8 0" class="eye"/></g>
+      <ellipse cx="0" cy="20" rx="5" ry="1.8" class="shadow"/><path d="M0 19C-7 12 -12 6 -12 -1A12 12 0 0 1 12 -1C12 6 7 12 0 19Z" class="head"/><path d="M-5.5 0L0-4.5L5.5 0M-4-1.2V5H4V-1.2" class="house"/></g>
   </svg><div class="mlabels" aria-hidden="true">${labels.join("")}${lab("boss" + (ready ? " next" : ""), bx, by + 31, t("mz_boss"))}${lab("fogt", fx - 4, fy + 32, t("mz_fog"))}</div>`;
 }
 
@@ -103,7 +109,7 @@ export function viewJourney({ t, esc, home, team = [] }) {
     : `<div class="c questc ready"><span class="kick">${t("zone_boss")}</span><b>${t("q_boss_ready")}</b>
         <button class="p wide" id="toBoss">${t("q_boss_btn")}</button></div>`;
   // HSH-68: one main action (the quest card). Getting the keys early, and the peek, sit one tap away.
-  const boss = `<div class="bosshead">${CLE}<div><span class="kick">${t("boss_kicker")}</span><h3>${t("boss_title")}</h3><p class="mut">${t("boss_text")}</p></div></div>
+  const boss = `<div class="bosshead">${PIN}<div><span class="kick">${t("boss_kicker")}</span><h3>${t("boss_title")}</h3><p class="mut">${t("boss_text")}</p></div></div>
       <label>${t("boss_date")}<input id="keysDate" type="date" value="${esc(home.purchase_date ?? "")}"></label>
       <p><button class="p wide" id="gotKeys">${t("boss_btn")}</button></p>`;
   return `<h2 class="qh">🗺️ ${t("q_title")}</h2>
@@ -119,7 +125,7 @@ export function viewJourney({ t, esc, home, team = [] }) {
     <p class="mut small center"><button class="link" id="peek" type="button">🔭 ${t("peek_btn")} : ${t("zone_fog")}</button></p>`;
 }
 
-// After the map is drawn: Clé walks from where it stood to the new zone.
+// After the map is drawn: the pin glides from where it stood to the new zone.
 export function afterJourney() {
   const list = document.querySelector(".qlist");
   if (list) list.ontoggle = () => { listOpen = list.open; };
@@ -240,13 +246,13 @@ function openSheet(inner, back) {
 }
 
 // The unlock moment, in three beats (tap anywhere to skip to the end):
-// 1. Clé turns like a key in the lock. 2. Light spills out and the fog parts like a door.
+// 1. The pin drops into place. 2. Light spills out and the fog parts like a door.
 // 3. Level up, and what was in the fog shows up, unlocked.
 export function playUnlock(t, after) {
   const d = document.createElement("dialog");
   d.className = "unlock"; d.setAttribute("aria-labelledby", "unlT"); d.setAttribute("aria-describedby", "unlD");
   d.innerHTML = `<div class="fogh l" aria-hidden="true"></div><div class="fogh r" aria-hidden="true"></div>
-    <div class="ub"><div class="keyw"><div class="glow" aria-hidden="true"></div>${CLE}</div>
+    <div class="ub"><div class="keyw"><div class="glow" aria-hidden="true"></div>${PIN}</div>
     <span class="lvl">${t("unlock_badge", STEPS.length + 1)}</span>
     <h2 id="unlT">${t("unlock_title")}</h2><p id="unlD">${t("unlock_text")}</p>
     <div class="unl"><span class="kick">${t("unlock_kicker")}</span><ul>${AHEAD.map((a, i) => `<li style="--i:${i}">✓ ${t("short_" + a.k)}</li>`).join("")}</ul></div>
@@ -257,6 +263,6 @@ export function playUnlock(t, after) {
   d.addEventListener("click", e => { if (e.target.id === "unlockGo") d.close(); else d.classList.add("skip"); });
   d.showModal();
   requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add("on")));
-  // A tiny "click" on phones that can vibrate, at the moment the key turns home.
+  // A tiny "tap" on phones that can vibrate, at the moment the pin lands.
   if (!reduced()) setTimeout(() => { if (d.open && !d.classList.contains("skip")) navigator.vibrate?.([10, 60, 16]); }, 900);
 }

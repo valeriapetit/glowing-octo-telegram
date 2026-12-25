@@ -89,6 +89,7 @@ test("add to home screen: one-tap Install on Android when Chrome offers it; gone
 
 test("focus view (HSH-60): one thing, one step at a time, then back where you were", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
   const { ctx, page, errors } = await phone("iPhone SE");
+  await page.clock.install({ time: new Date("2026-12-12T10:00:00") }); await page.reload(); // a day when something is due: the test doesn't depend on today
   await page.click("[data-stage=owner]"); await page.waitForSelector("#focusGo");
   const title = (await page.textContent(".c .ev b")).trim();
   await page.click("#focusGo"); await page.waitForSelector("dialog.focus[open]");
