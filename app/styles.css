@@ -1,6 +1,6 @@
-:root{--bg:#faf7f2;--card:#fff;--ink:#1f2a2e;--mut:#6a766f;--line:#e6dfd3;--acc:#2f6f5e;--accb:#e3f0ea;--warn:#b4531f;--warnb:#fbeadd;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15191a;--card:#1e2426;--ink:#ece8df;--mut:#9aa69f;--line:#2f3a3c;--acc:#6cc2a8;--accb:#1e3530;--warn:#f0a070;--warnb:#3a2a1e;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#15191a;--card:#1e2426;--ink:#ece8df;--mut:#9aa69f;--line:#2f3a3c;--acc:#6cc2a8;--accb:#1e3530;--warn:#f0a070;--warnb:#3a2a1e;color-scheme:dark}
+:root{--gold:#a6834a;--bg:#faf7f2;--card:#fff;--ink:#1f2a2e;--mut:#6a766f;--line:#e6dfd3;--acc:#2f6f5e;--accb:#e3f0ea;--warn:#b4531f;--warnb:#fbeadd;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15191a;--card:#1e2426;--ink:#ece8df;--mut:#9aa69f;--line:#2f3a3c;--acc:#6cc2a8;--accb:#1e3530;--warn:#f0a070;--warnb:#3a2a1e;--gold:#c9a66b;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#15191a;--card:#1e2426;--ink:#ece8df;--mut:#9aa69f;--line:#2f3a3c;--acc:#6cc2a8;--accb:#1e3530;--warn:#f0a070;--warnb:#3a2a1e;--gold:#c9a66b;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 header,nav,main,footer{max-width:720px;margin:auto;padding-left:16px;padding-right:16px}
@@ -215,7 +215,7 @@ button.wide{width:100%;min-height:52px}
 .journey .pt.next .bd{font-weight:600}.nexttag{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--acc);margin-top:2px}
 button.tick:active{transform:scale(.9)}
 .boss{border:1.5px solid var(--acc)}
-.bosshead{display:flex;gap:12px;align-items:center}.bosshead .pin{flex:none;width:64px;height:80px;color:var(--ink)}
+.bosshead{display:flex;gap:12px;align-items:center}.bosshead .key{flex:none;width:52px;height:83px}
 .bosshead h3{margin:2px 0 4px;font-size:22px;letter-spacing:-.02em;text-transform:none;color:var(--ink)}.bosshead p{margin:0}
 .kick{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--warn)}
 .boss label{display:block;margin-top:12px;font-size:14px;color:var(--mut)}
@@ -251,8 +251,8 @@ dialog.unlock{width:100%;height:100%;max-width:none;max-height:none;margin:0;pad
 dialog.unlock::backdrop{background:var(--bg)}
 dialog.unlock .ub{position:relative;min-height:100%;box-sizing:border-box;max-width:440px;margin:auto;padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px}
 .keyw{position:relative;z-index:3;width:170px;height:170px;display:flex;align-items:center;justify-content:center}
-dialog.unlock .pin{position:relative;z-index:1;width:124px;height:155px;color:var(--ink);transform-origin:50% 92%}
-dialog.unlock.on .pin{animation:land 1.05s cubic-bezier(.34,1.3,.64,1) both}
+dialog.unlock .key{position:relative;z-index:1;width:96px;height:154px;transform-origin:50% 94%}
+dialog.unlock.on .key{animation:land 1.05s cubic-bezier(.34,1.3,.64,1) both}
 @keyframes land{0%{transform:translateY(-70px);opacity:0}45%{transform:translateY(0) scale(1.06,.9);opacity:1}62%{transform:translateY(-10px) scale(.97,1.04)}80%{transform:translateY(0) scale(1.02,.98)}100%{transform:none}}
 .glow{position:absolute;inset:-40%;border-radius:50%;background:radial-gradient(circle,rgba(255,206,120,.75) 0,rgba(255,206,120,.28) 35%,transparent 68%);opacity:0;transform:scale(.3)}
 dialog.unlock.on .glow{animation:glow 1.6s ease-out .8s both}
@@ -277,13 +277,13 @@ dialog.unlock.on .go{opacity:1;transform:none;transition:opacity .4s 1.95s,trans
 dialog.unlock .go{width:100%;margin-top:14px}
 /* Skip: cancel every running transition and land on the final frame at once */
 dialog.unlock.skip *{transition:none!important;animation:none!important}
-dialog.unlock.skip .pin{animation:none;transform:none;opacity:1}dialog.unlock.skip .glow{opacity:.45;transform:scale(1.15)}dialog.unlock.skip .fogh{display:none}
+dialog.unlock.skip .key{animation:none;transform:none;opacity:1}dialog.unlock.skip .glow{opacity:.45;transform:scale(1.15)}dialog.unlock.skip .fogh{display:none}
 /* Short screens (iPhone SE): smaller key, and never let the top get cut off */
 dialog.unlock .ub>:first-child{margin-top:auto}dialog.unlock .ub>:last-child{margin-bottom:auto}
 dialog.unlock .ub{justify-content:flex-start}
-@media (max-height:720px){.keyw{width:120px;height:120px}dialog.unlock .pin{width:88px;height:110px}dialog.unlock h2{font-size:26px}.unl li{font-size:13px;padding:5px 10px}}
+@media (max-height:720px){.keyw{width:120px;height:120px}dialog.unlock .key{width:70px;height:112px}dialog.unlock h2{font-size:26px}.unl li{font-size:13px;padding:5px 10px}}
 @media (prefers-reduced-motion:reduce){
-  dialog.unlock.on .pin{animation:none;transform:none}dialog.unlock.on .glow{animation:none;opacity:.45;transform:none}
+  dialog.unlock.on .key{animation:none;transform:none}dialog.unlock.on .glow{animation:none;opacity:.45;transform:none}
   .fogh{display:none}dialog.unlock *{transform:none!important;transition-delay:0s!important;transition-duration:.25s!important}
   .xpbar i{transition:none}dialog.sheet,dialog.sheet::backdrop,.peekl li{animation:none}}
 
@@ -294,8 +294,8 @@ dialog.unlock .ub{justify-content:flex-start}
 .map .mk path,.map .bossb path{fill:none;stroke:var(--mut);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
 .map .mk .water{stroke:var(--acc);opacity:.45}
 .map .bossb path{stroke:var(--ink);stroke-width:2;opacity:1}
-.map .bossb .dfill{fill:var(--accb);stroke:none}.map .bossb .wfill{fill:#f2b25c;fill-opacity:.45;stroke:none}
-.map.drawin .bossb .dfill,.map.drawin .bossb .wfill{animation:fadein .6s ease 1.3s both}@keyframes fadein{from{opacity:0}}
+.map .bossb path{stroke:var(--gold);stroke-width:9}.map .bossb .star{fill:var(--gold);stroke:none}
+.map.drawin .bossb .star{animation:fadein .6s ease 1.3s both}@keyframes fadein{from{opacity:0}}
 .map .road{fill:none;stroke:var(--line);stroke-width:5;stroke-linecap:round;stroke-dasharray:1 9}
 .map .road.done{stroke:var(--acc);stroke-dasharray:none;stroke-width:4}
 .map .road.fogroad{opacity:.5}
@@ -501,7 +501,7 @@ nav button{min-width:0}
 .map .fogz path{fill:color-mix(in srgb,var(--ink) 6%,var(--card));stroke:color-mix(in srgb,var(--ink) 22%,var(--card))}
 .map .fogp{opacity:.22}
 /* sketches stay in the background */
-.map .bossb path{stroke:color-mix(in srgb,var(--ink) 70%,var(--card))}
+.map .bossb path:not(.star){stroke:var(--gold)}
 /* ---------- 0.22 one quiet 👍 👎 (anonymous), above the tab bar, gone by itself ---------- */
 .vote{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:calc(76px + env(safe-area-inset-bottom));z-index:30;max-width:calc(100% - 24px);box-sizing:border-box;
   display:flex;align-items:center;gap:6px;padding:6px 6px 6px 16px;border-radius:999px;background:var(--card);color:var(--ink);font-size:14.5px;

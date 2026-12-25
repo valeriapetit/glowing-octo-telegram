@@ -8,6 +8,10 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const STEPS = ["preapproval", "visits", "offer", "inspection", "financing", "notary"];
 
 // The quest pin: the same pin as the app icon (logo B), in the app's line style. It replaces Clé.
+// The final step ("I got my keys"): a calm gold key, its loop shaped like a lightbulb, a small sparkle inside.
+// Original drawing, in the clean flat style of the owner's reference.
+export const KEY = `<svg class="key" viewBox="0 0 100 160" width="80" height="128" fill="none" stroke="var(--gold)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M40 96C40 84 22 76 18 58A34 34 0 1 1 82 58C78 76 60 84 60 96V138L50 150L40 138Z"/><path d="M60 110h15M60 122h15M60 133h7"/><path d="M50 33Q52.5 49.5 69 52Q52.5 54.5 50 71Q47.5 54.5 31 52Q47.5 49.5 50 33Z" fill="var(--gold)" stroke-width="2"/></svg>`;
 export const PIN = `<svg class="pin" viewBox="0 0 120 150" width="96" height="120" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 <ellipse cx="60" cy="140" rx="16" ry="5" fill="currentColor" fill-opacity=".12" stroke="none"/>
 <path d="M60 132C38 108 14 80 14 54A46 46 0 0 1 106 54C106 80 82 108 60 132Z" fill="var(--card)"/>
@@ -49,13 +53,9 @@ const MARKS = `<g class="mk">
   <g ${up(180)}><path pathLength="1" d="M276 186v-11a13 13 0 0 1 26 0v11"/></g>
   <g transform="translate(-8 ${Y(110) - 110})"><path pathLength="1" d="M16 106l18-12 18 12zM20 106v14M30 106v14M40 106v14M48 106v14M14 121h40"/></g>
 </g>`;
-// La Porte (the last step): a front door with a warm fan window, the same amber as the app icon.
-const BOSS = `<g class="bossb" transform="translate(0 ${Y(72) - 72 + 11})">
-  <path class="dfill" d="M162 56V30A14 14 0 0 1 190 30V56Z"/><path class="wfill" d="M162 30A14 14 0 0 1 190 30Z"/>
-  <path pathLength="1" d="M150 56V26A26 26 0 0 1 202 26V56"/>
-  <path pathLength="1" d="M162 56V30A14 14 0 0 1 190 30V56M162 30H190M176 16V56"/>
-  <path pathLength="1" d="M176 30L168.5 20M176 30L183.5 20M166 36h6v9h-6zM180 36h6v9h-6zM173 49h.1M179 49h.1"/>
-  <path pathLength="1" d="M141 22v4M138 26h6l-1 9h-4zM139 35h4M146 56h60"/></g>`;
+// La Porte (the last step): the same gold key, standing where the door is.
+const BOSS = `<g class="bossb" transform="translate(159 ${Y(72) - 72 + 1}) scale(.36)">
+  <path class="star" d="M50 33Q52.5 49.5 69 52Q52.5 54.5 50 71Q47.5 54.5 31 52Q47.5 49.5 50 33Z"/><path pathLength="1" d="M40 96C40 84 22 76 18 58A34 34 0 1 1 82 58C78 76 60 84 60 96V138L50 150L40 138Z"/><path pathLength="1" d="M60 110h15M60 122h15M60 133h7"/></g>`;
 const FOG = `<g class="fogz" ${up(46)}><path d="M214 70q-10-16 8-22q2-18 22-14q10-16 30-6q20-8 28 10q22 2 18 22q10 14-8 22H222q-16 0-8-12z"/></g>`;
 
 // KAN-35: labels are plain page text on a small solid capsule, laid over the drawing.
@@ -109,7 +109,7 @@ export function viewJourney({ t, esc, home, team = [] }) {
     : `<div class="c questc ready"><span class="kick">${t("zone_boss")}</span><b>${t("q_boss_ready")}</b>
         <button class="p wide" id="toBoss">${t("q_boss_btn")}</button></div>`;
   // HSH-68: one main action (the quest card). Getting the keys early, and the peek, sit one tap away.
-  const boss = `<div class="bosshead">${PIN}<div><span class="kick">${t("boss_kicker")}</span><h3>${t("boss_title")}</h3><p class="mut">${t("boss_text")}</p></div></div>
+  const boss = `<div class="bosshead">${KEY}<div><span class="kick">${t("boss_kicker")}</span><h3>${t("boss_title")}</h3><p class="mut">${t("boss_text")}</p></div></div>
       <label>${t("boss_date")}<input id="keysDate" type="date" value="${esc(home.purchase_date ?? "")}"></label>
       <p><button class="p wide" id="gotKeys">${t("boss_btn")}</button></p>`;
   return `<h2 class="qh">🗺️ ${t("q_title")}</h2>
@@ -246,13 +246,13 @@ function openSheet(inner, back) {
 }
 
 // The unlock moment, in three beats (tap anywhere to skip to the end):
-// 1. The pin drops into place. 2. Light spills out and the fog parts like a door.
+// 1. The key drops into place. 2. Light spills out and the fog parts like a door.
 // 3. Level up, and what was in the fog shows up, unlocked.
 export function playUnlock(t, after) {
   const d = document.createElement("dialog");
   d.className = "unlock"; d.setAttribute("aria-labelledby", "unlT"); d.setAttribute("aria-describedby", "unlD");
   d.innerHTML = `<div class="fogh l" aria-hidden="true"></div><div class="fogh r" aria-hidden="true"></div>
-    <div class="ub"><div class="keyw"><div class="glow" aria-hidden="true"></div>${PIN}</div>
+    <div class="ub"><div class="keyw"><div class="glow" aria-hidden="true"></div>${KEY}</div>
     <span class="lvl">${t("unlock_badge", STEPS.length + 1)}</span>
     <h2 id="unlT">${t("unlock_title")}</h2><p id="unlD">${t("unlock_text")}</p>
     <div class="unl"><span class="kick">${t("unlock_kicker")}</span><ul>${AHEAD.map((a, i) => `<li style="--i:${i}">✓ ${t("short_" + a.k)}</li>`).join("")}</ul></div>
@@ -263,6 +263,6 @@ export function playUnlock(t, after) {
   d.addEventListener("click", e => { if (e.target.id === "unlockGo") d.close(); else d.classList.add("skip"); });
   d.showModal();
   requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add("on")));
-  // A tiny "tap" on phones that can vibrate, at the moment the pin lands.
+  // A tiny "tap" on phones that can vibrate, at the moment the key lands.
   if (!reduced()) setTimeout(() => { if (d.open && !d.classList.contains("skip")) navigator.vibrate?.([10, 60, 16]); }, 900);
 }
