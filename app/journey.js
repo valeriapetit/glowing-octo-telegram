@@ -11,7 +11,7 @@ export const STEPS = ["preapproval", "visits", "offer", "inspection", "financing
 // One look for the pin and the house (owner's reference: flat, one even line, few shapes, calm).
 // Same green line, same weight, white fill, and one small gold touch each.
 export const HOUSE = `<svg class="house" viewBox="148 7 56 56" width="72" height="72" fill="none" stroke="var(--acc)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-<path d="M154 56V31L176 13L198 31V56Z" fill="var(--card)"/><path d="M169 56V45A7 7 0 0 1 183 45V56"/><path d="M176 21Q177 26.5 182 27.5Q177 28.5 176 34Q175 28.5 170 27.5Q175 26.5 176 21Z" fill="var(--gold)" stroke="none"/></svg>`;
+<path d="M154 56V31L176 13L198 31V56Z" fill="var(--card)"/><path d="M169 56V45A7 7 0 0 1 183 45V56"/><circle cx="176" cy="29" r="3.4" fill="var(--gold)" stroke="none"/></svg>`;
 
 const LOCK = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>`;
 
@@ -50,7 +50,7 @@ const MARKS = `<g class="mk">
 </g>`;
 // La Porte (the last step): the same simple house as on the card.
 const BOSS = `<g class="bossb" transform="translate(0 ${Y(72) - 72 + 1})">
-  <path class="hfill" d="M154 56V31L176 13L198 31V56Z"/><path pathLength="1" d="M154 56V31L176 13L198 31V56Z"/><path pathLength="1" d="M169 56V45A7 7 0 0 1 183 45V56"/><path class="star" d="M176 21Q177 26.5 182 27.5Q177 28.5 176 34Q175 28.5 170 27.5Q175 26.5 176 21Z"/></g>`;
+  <path class="hfill" d="M154 56V31L176 13L198 31V56Z"/><path pathLength="1" d="M154 56V31L176 13L198 31V56Z"/><path pathLength="1" d="M169 56V45A7 7 0 0 1 183 45V56"/><circle class="star" cx="176" cy="29" r="3.4"/></g>`;
 const FOG = `<g class="fogz" ${up(46)}><path d="M214 70q-10-16 8-22q2-18 22-14q10-16 30-6q20-8 28 10q22 2 18 22q10 14-8 22H222q-16 0-8-12z"/></g>`;
 
 // KAN-35: labels are plain page text on a small solid capsule, laid over the drawing.
