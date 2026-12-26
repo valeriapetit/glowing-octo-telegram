@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.25/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.26/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.25");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.26");
   assert.deepEqual(errors, []);
 });
 
@@ -509,14 +509,14 @@ test("anonymous 👍 👎: one quiet question after a quest step, once per versi
   await page.route("**/rest/v1/feedback_events", r => { sent.push({ body: r.request().postDataJSON(), h: r.request().headers() }); r.fulfill({ status: 201, body: "" }); });
   await page.goto(URL_); await page.waitForSelector("main h2");
   await page.waitForFunction(() => true); await page.waitForTimeout(300);
-  assert.deepEqual(sent.map(x => x.body), [{ app: "hsh", version: "alpha 0.25", screen: "open", kind: "use", vote: null }], "one 'used today' tick");
+  assert.deepEqual(sent.map(x => x.body), [{ app: "hsh", version: "alpha 0.26", screen: "open", kind: "use", vote: null }], "one 'used today' tick");
   await page.reload(); await page.waitForSelector("main h2"); await page.waitForTimeout(300);
   assert.equal(sent.length, 1, "once a day, not once per visit");
   await page.click("[data-stage=buying]"); await page.click("#nextStep"); await page.waitForSelector(".vote", { timeout: 5000 });
   assert.equal(sent.length, 1, "asking sends nothing");
   await page.click(".vote [data-v='-1']"); await page.waitForSelector(".vote a");
   assert.match(await page.getAttribute(".vote a", "href"), /jotform/, "a thumbs down offers the report form, optional");
-  assert.deepEqual(sent[1].body, { app: "hsh", version: "alpha 0.25", screen: "quest/preapproval", kind: "vote", vote: -1 });
+  assert.deepEqual(sent[1].body, { app: "hsh", version: "alpha 0.26", screen: "quest/preapproval", kind: "vote", vote: -1 });
   assert.ok(!JSON.stringify(sent.map(x => x.body)).match(/user|device|Mozilla|iPhone|@/), "nothing about the person or the phone");
   await page.click("[data-go=home]"); await page.click("[data-go=cal]"); await page.click("#nextStep"); await page.waitForTimeout(3000);
   assert.equal(await page.locator(".vote button").count(), 0, "asked once per version");
