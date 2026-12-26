@@ -7,7 +7,7 @@
 export const LAST_CHECKED = "2026-12-11"; // date of the official source map
 
 export const SOURCES = [
-  // category: home = shown to users, law = watched for law changes (later weekly job)
+  // category: home = shown to users, law = watched for law changes (weekly check: scripts/check-sources.mjs)
   { id: "condo-hub", category: "home", topic_fr: "Point de départ : condo", topic_en: "Start here: condos",
     title: "Condos et copropriétés", url: "https://www.quebec.ca/habitation-territoire/achat-vente/condos-coproprietes",
     owner: "Gouvernement du Québec", lang: "FR", page_updated: "2026-05-20", official: true },
