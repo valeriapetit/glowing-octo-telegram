@@ -10,4 +10,6 @@ export const CONFIG = {
   SUPABASE_ANON_KEY: "sb_publishable_DEn7QVJjH9vLYPkuQ4VOlw_CtywW2nA", // publishable key: public by design
   // Email sign-in link (HSH-15/57): turn on once Supabase sends mail through the free sender (see docs/email-sign-in.md).
   EMAIL_LINK: false,
+  // Crash reports (HSH-73): on. Reports go to a private table through our own relay (see docs/crash-reports.md).
+  CRASH_REPORTS: true,
 };

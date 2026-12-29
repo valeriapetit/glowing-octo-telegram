@@ -3,6 +3,7 @@
 // of what's coming, each Quebec rule linked to its official source with a "checked" date.
 import { CONFIG } from "./config.js";
 import { setupFeedback, askVote } from "./feedback.js";
+import { installCrash, report } from "./crash.js";
 import { tipBlock, tipClick, tipInput, watchThanks } from "./tipjar.js";
 import { STEPS, keysQuestion, viewJourney, openPeek, playUnlock, afterJourney, celebrate, openMortgageGuide } from "./journey.js";
 import { icon, coverage, leftText, pickDefault } from "./inventory.js";
@@ -13,7 +14,7 @@ import { openFocus } from "./focus.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.26";
+const VERSION = "alpha 0.27";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -787,7 +788,7 @@ document.addEventListener("submit", async ev => {
 });
 async function guard(fn) {
   try { await fn(); } catch (e) {
-    console.error(e);
+    console.error(e); report(e);
     $("#v").insertAdjacentHTML("afterbegin", `<div class="c w">${t("load_error")}</div>`); scrollTo(0, 0);
   }
 }
@@ -798,8 +799,11 @@ async function start() {
     const load = async () => { [S.sources, S.yearly, S.home, S.appl, S.meet, S.pts, S.team, S.reno] = await Promise.all([store.sources(), store.yearly(), store.home(), store.appliances(), store.meetings(), store.points(), store.team(), store.renos()]); };
     await load();
     if (user && await moveLocalData()) await load();
-  } catch (e) { console.error(e); $("#v").innerHTML = `<div class="c w">${t("load_error")}</div>`; chrome(); return; }
+  } catch (e) { console.error(e); report(e); $("#v").innerHTML = `<div class="c w">${t("load_error")}</div>`; chrome(); return; }
   draw();
 }
 if (HAS_BACKEND) setupFeedback({ url: CONFIG.SUPABASE_URL, key: CONFIG.SUPABASE_ANON_KEY, version: VERSION }); // anonymous: see feedback.js
-initBackend().then(start).catch(e => { console.error(e); $("#v").innerHTML = `<div class="c w">${t("load_error")}</div>`; });
+// Crash reports (HSH-73): only when switched on in config.js, and only through our relay.
+if (CONFIG.CRASH_REPORTS && HAS_BACKEND) installCrash({ app: "hsh", version: VERSION, url: CONFIG.SUPABASE_URL + "/functions/v1/crash-report", key: CONFIG.SUPABASE_ANON_KEY, t,
+  screen: () => tab + (S.home?.stage === "buying" ? "/quest" : "") + (tab === "appl" ? "/" + invView : "") });
+initBackend().then(start).catch(e => { console.error(e); report(e); $("#v").innerHTML = `<div class="c w">${t("load_error")}</div>`; });
