@@ -14,7 +14,7 @@ import { openFocus } from "./focus.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.27";
+const VERSION = "alpha 0.28";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -530,7 +530,7 @@ function chrome() {
     ${installBlock()}
     <p><a class="fb" href="${feedbackUrl()}" target="_blank" rel="noopener">${t("feedback")} ↗</a></p>
     <p class="alphanote">${t("alpha_note")}</p>
-    <p>${t("footer")}</p><p><a href="privacy.html">${t("privacy_link")}</a></p><p class="ver">Home Sweet Home ${VERSION}</p><p>${t("copyright")}</p>`;
+    <p>${t("footer")}</p><p><a href="privacy.html">${t("privacy_link")}</a> · <a href="terms.html">${t("terms_link")}</a></p><p class="ver">Home Sweet Home ${VERSION}</p><p>${t("copyright")}</p>`;
   const td = $("#tipD"); td.ontoggle = () => { tipOpen = td.open; };
   const idt = $("#installD"); if (idt) idt.ontoggle = () => { installOpen = idt.open; };
   const bd = $("#bkD"); if (bd) bd.ontoggle = () => { bkOpen = bd.open; };
