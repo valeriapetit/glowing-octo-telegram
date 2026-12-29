@@ -7,7 +7,7 @@ import { PGlite } from "@electric-sql/pglite";
 
 const A = "11111111-1111-1111-1111-111111111111", B = "22222222-2222-2222-2222-222222222222";
 const db = new PGlite();
-await db.exec(`create role anon; create role authenticated;
+await db.exec(`create role anon; create role authenticated; create role service_role;
   create schema auth; create table auth.users(id uuid primary key);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.sub', true),'')::uuid $$;
   grant usage on schema auth to anon, authenticated; grant usage on schema public to anon, authenticated;
@@ -83,7 +83,14 @@ test("close my account: only my own account goes, with all my data; nobody signe
   assert.equal((await db.query(`select count(*)::int n from auth.users where id = '${B}'`)).rows[0].n, 1, "B is untouched");
   assert.equal((await db.query(`select count(*)::int n from homes where user_id = '${B}'`)).rows[0].n, 1);
 });
-test("feedback: anyone can add an anonymous vote or use tick, nobody can read, change or stuff it", async () => {
+
+
+test("crash reports (HSH-73): a private table, written only through record_crash by the relay", async () => {
+  const call = "select public.record_crash('hsh','abc1','alpha','home','boom','','','fr','')";
+  assert.ok((await as("anon", call)).error, "the public key can't write a report directly");
+  assert.ok((await as("anon", "select * from public.crash_reports")).error, "nor read them");
+  assert.ok((await as(A, "select * from public.crash_reports")).error, "a signed-in person can't read them either");
+});test("feedback: anyone can add an anonymous vote or use tick, nobody can read, change or stuff it", async () => {
   for (const who of ["anon", A]) {
     assert.ok(!(await as(who, "insert into feedback_events(app, version, screen, kind, vote) values ('hsh', 'alpha 0.22', 'quest/visits', 'vote', 1)")).error, who + " can vote");
     assert.ok(!(await as(who, "insert into feedback_events(app, version, screen, kind) values ('trajet', '1.0', 'open', 'use')")).error, who + " can tick a use");

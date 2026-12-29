@@ -540,3 +540,8 @@ dialog.focus h2{font-size:30px;line-height:1.12;letter-spacing:-.025em;margin:8p
 .c.reno .rh{display:flex;align-items:flex-start;gap:10px}.c.reno .rh>div{flex:1;min-width:0;overflow-wrap:anywhere}
 .c.reno .rh .ic{font-size:24px;line-height:1.2}.c.reno .chip{align-self:center}
 #renoForm .row2{margin:0}#renoForm .row2 label{flex:1;min-width:0}
+/* ---------- crash report line (HSH-73): calm, above the tab bar, one tap ---------- */
+.crash{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));width:min(440px,calc(100% - 24px));z-index:30;
+  display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:16px;background:var(--card);color:var(--ink);font-size:14px;line-height:1.35;
+  -webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);box-shadow:var(--rim),var(--shadow)}
+.crash span{flex:1}.crash small{display:block;margin-top:2px;font-size:12.5px;color:var(--mut)}.crash .link{font-weight:650;white-space:nowrap}

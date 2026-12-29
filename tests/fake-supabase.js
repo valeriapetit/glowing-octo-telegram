@@ -1,6 +1,6 @@
 // A pretend supabase-js for tests: one signed-in user, tables kept in memory (window.__db).
 export function createClient() {
-  const db = (window.__db ||= { homes: [], appliances: [], meetings: [], meeting_points: [], sources: [], yearly_reminders: [] });
+  const db = (window.__db ||= { homes: [], appliances: [], meetings: [], meeting_points: [], sources: [], yearly_reminders: [], associates: [], renovations: [] });
   let n = 0;
   const q = table => {
     let rows = null, op = "select", one = false, single = false;

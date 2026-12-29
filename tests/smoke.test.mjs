@@ -26,10 +26,10 @@ test("page loads in French with the version number and no errors", async () => {
   const { page, errors } = await phone();
   await page.waitForSelector("main h2");
   assert.equal(await page.getAttribute("html", "lang"), "fr");
-  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.26/);
+  assert.match(await page.textContent("footer"), /Home Sweet Home alpha 0\.27/);
   const fb = new URL(await page.getAttribute("footer a.fb", "href"));
   assert.equal(fb.origin + fb.pathname, "https://form.jotform.com/263444800514048");
-  assert.equal(fb.searchParams.get("version"), "alpha 0.26");
+  assert.equal(fb.searchParams.get("version"), "alpha 0.27");
   assert.deepEqual(errors, []);
 });
 
@@ -356,6 +356,24 @@ for (const fails of [false, true]) test(`close my account (${fails ? "not switch
   await ctx.close();
 });
 
+test("signed in (HSH-69, HSH-42): team and renovations work in the account, no 'coming soon' note", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"] }); const page = await ctx.newPage();
+  const errors = []; page.on("pageerror", e => errors.push(e.message));
+  await page.goto(URL_); await page.evaluate(() => localStorage.setItem("sb-test-auth-token", "{}"));
+  await page.route("https://cdn.jsdelivr.net/**", r => r.fulfill({ path: new URL("./fake-supabase.js", import.meta.url).pathname, contentType: "text/javascript" }));
+  await page.reload(); await page.waitForFunction(() => /friend@example\.com/.test(document.querySelector("footer")?.textContent || ""));
+  await page.click("[data-go=appl]");
+  for (const v of ["team", "reno"]) {
+    await page.click(`[data-inv=${v}]`);
+    const txt = await page.textContent("#v");
+    assert.ok(!/bientôt dans les comptes|n'arrive pas à charger/.test(txt), v + ": no 'coming soon' note");
+  }
+  assert.equal(await page.locator("#renoForm").count(), 1, "the renovation form is there");
+  await page.fill("#r_title", "Peinture du salon"); await page.click("#saveReno");
+  await page.waitForFunction(() => window.__db.renovations.length === 1);
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
 test("a calm first screen: one question, one main action, the rest one tap away", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
   const { page } = await phone();
   await page.waitForSelector("main h2");
@@ -509,14 +527,14 @@ test("anonymous 👍 👎: one quiet question after a quest step, once per versi
   await page.route("**/rest/v1/feedback_events", r => { sent.push({ body: r.request().postDataJSON(), h: r.request().headers() }); r.fulfill({ status: 201, body: "" }); });
   await page.goto(URL_); await page.waitForSelector("main h2");
   await page.waitForFunction(() => true); await page.waitForTimeout(300);
-  assert.deepEqual(sent.map(x => x.body), [{ app: "hsh", version: "alpha 0.26", screen: "open", kind: "use", vote: null }], "one 'used today' tick");
+  assert.deepEqual(sent.map(x => x.body), [{ app: "hsh", version: "alpha 0.27", screen: "open", kind: "use", vote: null }], "one 'used today' tick");
   await page.reload(); await page.waitForSelector("main h2"); await page.waitForTimeout(300);
   assert.equal(sent.length, 1, "once a day, not once per visit");
   await page.click("[data-stage=buying]"); await page.click("#nextStep"); await page.waitForSelector(".vote", { timeout: 5000 });
   assert.equal(sent.length, 1, "asking sends nothing");
   await page.click(".vote [data-v='-1']"); await page.waitForSelector(".vote a");
   assert.match(await page.getAttribute(".vote a", "href"), /jotform/, "a thumbs down offers the report form, optional");
-  assert.deepEqual(sent[1].body, { app: "hsh", version: "alpha 0.26", screen: "quest/preapproval", kind: "vote", vote: -1 });
+  assert.deepEqual(sent[1].body, { app: "hsh", version: "alpha 0.27", screen: "quest/preapproval", kind: "vote", vote: -1 });
   assert.ok(!JSON.stringify(sent.map(x => x.body)).match(/user|device|Mozilla|iPhone|@/), "nothing about the person or the phone");
   await page.click("[data-go=home]"); await page.click("[data-go=cal]"); await page.click("#nextStep"); await page.waitForTimeout(3000);
   assert.equal(await page.locator(".vote button").count(), 0, "asked once per version");
@@ -539,4 +557,26 @@ test("email sign-in link: hidden until switched on; then one field, one tap, a c
   assert.deepEqual(await page.evaluate(() => window.__otp), { email: "ami@exemple.ca", to: "https://valeriapetit.github.io/glowing-octo-telegram/" });
   assert.ok(await page.isHidden("#mailForm"), "the field steps aside once the link is sent");
   assert.deepEqual(errors, []); await ctx.close();
+});
+test("crash reports: one calm line, nothing sent before the tap, nothing personal, once a day", { skip: !!process.env.SMOKE_URL && "local only" }, async () => {
+  const boom = p => p.evaluate(() => setTimeout(() => { throw new Error("boom for marie@exemple.ca 514 555 0199"); }));
+  const ctx = await browser.newContext({ ...devices["iPhone 13"] });
+  const page = await ctx.newPage(); const sent = [];
+  await page.route("**/functions/v1/crash-report", r => { sent.push(r.request().postDataJSON()); r.fulfill({ status: 200, body: "{}" }); });
+  await page.goto(URL_); await page.waitForSelector("main h2");
+  await page.click("[data-go=home]"); await page.click("[data-go=cal]");
+  await boom(page); await page.waitForSelector(".crash");
+  assert.match(await page.textContent(".crash"), /rapport/);
+  assert.match(await page.textContent(".crash small"), /courriels et les numéros sont retirés/, "says, in plain words, what is removed");
+  assert.equal(sent.length, 0, "nothing leaves the phone before the tap");
+  await page.click(".crash [data-c=send]"); await page.waitForSelector(".crash >> text=Merci");
+  assert.equal(sent.length, 1);
+  const r = sent[0], all = JSON.stringify(r);
+  assert.equal(r.app, "hsh"); assert.match(r.version, /alpha/); assert.equal(r.screen, "cal");
+  assert.deepEqual(r.crumbs.slice(-2), ["go=home", "go=cal"], "the last taps, by name");
+  assert.ok(!/marie|exemple|555/.test(all), "no email, no phone number: " + all);
+  assert.match(r.message, /boom for \[email\] \[n\]/);
+  await page.reload(); await page.waitForSelector("main h2"); await boom(page); await page.waitForTimeout(400);
+  assert.equal(await page.locator(".crash").count(), 0, "the same bug isn't asked about twice in a day");
+  await ctx.close();
 });

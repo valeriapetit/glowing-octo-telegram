@@ -1,4 +1,4 @@
--- Home Sweet Home — database, alpha 0.04 (meetings and points added; still safe to re-run over 0.01)
+-- Home Sweet Home — database (team, renovations, close-my-account and crash reports included; safe to re-run)
 -- Paste this whole file into Supabase → SQL Editor → New query → Run. Then do the same with seed.sql.
 -- Safe to run twice.
 
@@ -184,3 +184,44 @@ drop policy if exists "anyone can add one" on public.feedback_events;
 create policy "anyone can add one" on public.feedback_events for insert to anon, authenticated with check (true);
 revoke all on public.feedback_events from anon, authenticated;
 grant insert (app, version, screen, kind, vote, day) on public.feedback_events to anon, authenticated;
+
+-- ---------- Crash reports (HSH-73), shared by Home Sweet Home and Trajet ----------
+-- Private: only the crash-report Edge Function (service role) writes, through record_crash().
+-- One row per bug per app per day, with a count. A nightly job files them in Jira (filed_as).
+create table if not exists public.crash_reports (
+  id        bigint generated always as identity primary key,
+  app       text not null check (app in ('hsh', 'trajet')),
+  sig       text not null check (sig ~ '^[a-z0-9]{1,10}$'),
+  day       date not null default current_date,
+  version   text check (char_length(version) <= 20),
+  screen    text check (char_length(screen) <= 40),
+  message   text check (char_length(message) <= 400),
+  stack     text check (char_length(stack) <= 1800),
+  device    text check (char_length(device) <= 120),
+  lang      text check (char_length(lang) <= 5),
+  crumbs    text check (char_length(crumbs) <= 400),
+  seen      integer not null default 1,
+  first_at  timestamptz not null default now(),
+  last_at   timestamptz not null default now(),
+  filed_as  text,
+  unique (app, sig, day)
+);
+alter table public.crash_reports enable row level security; -- no policy: the apps can't read or write it
+revoke all on public.crash_reports from anon, authenticated;
+
+create or replace function public.record_crash(p_app text, p_sig text, p_version text, p_screen text, p_message text,
+  p_stack text, p_device text, p_lang text, p_crumbs text) returns text
+language plpgsql security definer set search_path = '' as $$
+begin
+  -- safety cap: at most 200 different bugs a day across both apps
+  if (select count(*) from public.crash_reports where day = current_date) >= 200
+     and not exists (select 1 from public.crash_reports where app = p_app and sig = p_sig and day = current_date) then
+    return 'full';
+  end if;
+  insert into public.crash_reports (app, sig, version, screen, message, stack, device, lang, crumbs)
+  values (p_app, p_sig, left(p_version,20), left(p_screen,40), left(p_message,400), left(p_stack,1800), left(p_device,120), left(p_lang,5), left(p_crumbs,400))
+  on conflict (app, sig, day) do update set seen = public.crash_reports.seen + 1, last_at = now(), version = excluded.version;
+  return 'ok';
+end $$;
+revoke all on function public.record_crash(text, text, text, text, text, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.record_crash(text, text, text, text, text, text, text, text, text) to service_role;
