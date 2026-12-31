@@ -11,10 +11,11 @@ import { ROLES, character, slots, MEET_AT } from "./team.js";
 import { makeBackup, readBackup, download } from "./backup.js";
 import { downloadIcs } from "./ics.js";
 import { openFocus } from "./focus.js";
+import { showTermsNotice } from "./terms-notes.js";
 import { SOURCES, YEARLY, SEASONS, CITIES, APPLIANCE_KINDS, LEGAL_WARRANTY_START } from "./seed.js";
 import { T } from "./i18n.js";
 
-const VERSION = "alpha 0.29";
+const VERSION = "alpha 0.30";
 // Accounts are optional: until someone signs in, everything stays on their phone ("trial" mode).
 const HAS_BACKEND = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
 const LIVE_URL = "https://valeriapetit.github.io/glowing-octo-telegram/"; // where Google sends people back after sign-in
@@ -801,6 +802,7 @@ async function start() {
     if (user && await moveLocalData()) await load();
   } catch (e) { console.error(e); report(e); $("#v").innerHTML = `<div class="c w">${t("load_error")}</div>`; chrome(); return; }
   draw();
+  showTermsNotice(); // once, after a change to terms.html; nothing to accept
 }
 if (HAS_BACKEND) setupFeedback({ url: CONFIG.SUPABASE_URL, key: CONFIG.SUPABASE_ANON_KEY, version: VERSION }); // anonymous: see feedback.js
 // Crash reports (HSH-73): only when switched on in config.js, and only through our relay.
